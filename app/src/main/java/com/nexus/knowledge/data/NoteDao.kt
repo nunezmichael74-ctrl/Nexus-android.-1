@@ -12,6 +12,9 @@ interface NoteDao {
     @Query("SELECT * FROM notes ORDER BY title COLLATE NOCASE ASC")
     fun observeAll(): Flow<List<Note>>
 
+    @Query("SELECT title FROM notes")
+    suspend fun allTitles(): List<String>
+
     @Insert
     suspend fun insert(note: Note): Long
 

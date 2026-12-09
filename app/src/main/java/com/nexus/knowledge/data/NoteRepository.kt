@@ -10,12 +10,24 @@ class NoteRepository(context: Context) {
 
     val notes: Flow<List<Note>> = dao.observeAll()
 
-    /** Carga el paquete inicial de logística una sola vez (no se repite si el usuario lo borra). */
+    /**
+     * Carga cada paquete de notas una sola vez (no se repite si el usuario lo borra). Los paquetes
+     * nuevos también llegan a quien ya tenía la app instalada, sin duplicar títulos existentes.
+     */
     suspend fun seedIfNeeded() {
-        if (prefs.getBoolean(KEY_SEEDED, false)) return
+        seedPack(KEY_SEEDED, SeedData.notes)
+        seedPack(KEY_SEEDED_STUDY, StudySeedData.notes)
+    }
+
+    private suspend fun seedPack(key: String, pack: List<Note>) {
+        if (prefs.getBoolean(key, false)) return
+        val existing = dao.allTitles().map { it.lowercase() }.toSet()
         val now = System.currentTimeMillis()
-        dao.insertAll(SeedData.notes.map { it.copy(createdAt = now, updatedAt = now) })
-        prefs.edit().putBoolean(KEY_SEEDED, true).apply()
+        dao.insertAll(
+            pack.filter { it.title.lowercase() !in existing }
+                .map { it.copy(createdAt = now, updatedAt = now) },
+        )
+        prefs.edit().putBoolean(key, true).apply()
     }
 
     suspend fun save(note: Note): Long {
@@ -35,5 +47,6 @@ class NoteRepository(context: Context) {
 
     private companion object {
         const val KEY_SEEDED = "seeded_v1"
+        const val KEY_SEEDED_STUDY = "seeded_study_v1"
     }
 }
