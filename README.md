@@ -15,6 +15,10 @@ de repaso, con un paquete inicial de almacén, stock, KPIs, transporte y normati
 - **Contenido inicial**: 23 conceptos (SGA, picking, FIFO/FEFO/LIFO, ABC, EOQ, OTIF, rotación,
   tiempos de conducción, tacógrafo, LOTT/ROTT, CMR, ADR, cabotaje, Incoterms 2020, DUA…). Es
   editable. La normativa cambia: contrastar con BOE y EUR-Lex antes de citarla en un trabajo.
+- **Apuntes de la FP** (`StudySeedData`): 21 notas de repaso redactadas a partir de mis apuntes
+  del curso 2026-27 (B/L, FCL/LCL, W/M, CIM, peso tasable, TARIC, Intrastat, stock de seguridad
+  con nivel de servicio, sistemas ciberfísicos, cotización…). Se añaden una sola vez, también
+  en móviles con la app ya instalada, sin duplicar títulos.
 - Todo se guarda en el móvil (Room / SQLite), sin conexión ni cuentas.
 
 ## Instalar en el móvil (sin instalar nada en el ordenador)
