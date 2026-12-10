@@ -3,9 +3,14 @@ name: APK Android
 # Compila en los servidores de GitHub (ya traen el SDK de Android).
 # - En cualquier rama: tests + APK como artefacto descargable de la ejecución.
 # - En main: además publica una Release con el APK para descargarlo desde el móvil.
+# - Con clave propia (secretos NEXUS_*): además genera el App Bundle (.aab) firmado para Google Play,
+#   como artefacto `nexus-aab` (no va a la Release: el .aab no se instala en el móvil).
+# Los cambios que solo tocan la app Rademacher no relanzan esta compilación.
 on:
   push:
+    paths-ignore: ['rademacher-android/**', 'rademacher-muelles/**', '.github/workflows/rademacher-android.yml']
   pull_request:
+    paths-ignore: ['rademacher-android/**', 'rademacher-muelles/**', '.github/workflows/rademacher-android.yml']
   workflow_dispatch:
 
 permissions:
@@ -35,9 +40,11 @@ jobs:
           KEYSTORE_B64: ${{ secrets.NEXUS_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/nexus.jks"
+            # tr: elimina espacios y saltos de línea que se cuelan al pegar el secreto
+            printf '%s' "$KEYSTORE_B64" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/nexus.jks"
             echo "path=$RUNNER_TEMP/nexus.jks" >> "$GITHUB_OUTPUT"
-            echo "task=assembleRelease" >> "$GITHUB_OUTPUT"
+            echo "task=assembleRelease bundleRelease" >> "$GITHUB_OUTPUT"
+            echo "aab=app/build/outputs/bundle/release/app-release.aab" >> "$GITHUB_OUTPUT"
             echo "apk=app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_OUTPUT"
           else
             # Sin clave propia: APK de depuración. Se instala igual, pero cada versión nueva
@@ -57,11 +64,21 @@ jobs:
         run: |
           ./gradlew --no-daemon ${{ steps.sign.outputs.task }}
           cp "${{ steps.sign.outputs.apk }}" "Nexus-1.1.${{ github.run_number }}.apk"
+          if [ -n "${{ steps.sign.outputs.aab }}" ]; then
+            cp "${{ steps.sign.outputs.aab }}" "Nexus-1.1.${{ github.run_number }}.aab"
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
           name: nexus-apk
           path: Nexus-*.apk
+
+      - name: App Bundle para Google Play
+        if: steps.sign.outputs.aab != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexus-aab
+          path: Nexus-*.aab
 
       - name: Publicar Release con el APK
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

@@ -7,12 +7,12 @@ plugins {
 
 android {
     namespace = "com.nexus.knowledge"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.nexus.knowledge"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         // En GitHub Actions se toman del número de ejecución; en local, 1 / 1.0.0.
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = System.getenv("VERSION_NAME") ?: "1.0.0"
