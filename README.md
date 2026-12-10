@@ -48,6 +48,16 @@ En GitHub: **Settings → Secrets and variables → Actions → New repository s
 `NEXUS_KEY_ALIAS` (`nexus`) y `NEXUS_KEY_PASSWORD`. Guarda `nexus.jks` y sus contraseñas fuera del
 repositorio: sin ellos no podrás publicar actualizaciones de la misma app.
 
+### App Bundle para Google Play
+
+Con la clave propia configurada, cada compilación genera también `Nexus-1.1.N.aab`, firmado, en el
+artefacto **`nexus-aab`** de la ejecución (pestaña **Actions**). Es el archivo que se sube a Google
+Play Console; no sirve para instalar en el móvil. La app apunta a Android 16 (API 36), el mínimo que
+Google Play exige a las apps nuevas desde el 31/08/2026.
+
+**Usa la misma clave `nexus.jks` para siempre**: Google Play solo acepta actualizaciones firmadas
+con la clave registrada al subir el primer `.aab` (con Play App Signing, esa es tu clave de subida).
+
 ## Tecnología
 
 Kotlin · Jetpack Compose (Material 3) · Room · Navigation Compose · ViewModel + Flow.
@@ -61,7 +71,7 @@ app/src/main/java/com/nexus/knowledge/
 
 ## Compilar en el ordenador
 
-Requiere JDK 17 y Android SDK 35 (Android Studio los instala): **File → Open** sobre esta carpeta.
+Requiere JDK 17 y Android SDK 36 (Android Studio los instala): **File → Open** sobre esta carpeta.
 
 ```
 ./gradlew testDebugUnitTest   # tests
