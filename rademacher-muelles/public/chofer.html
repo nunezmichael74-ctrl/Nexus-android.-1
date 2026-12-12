@@ -44,7 +44,7 @@
   <section id="view" class="hidden">
     <div class="card">
       <div class="row" style="align-items:center">
-        <div><span class="muted" data-t="plate"></span><br><b id="plate" style="font-size:1.3rem"></b></div>
+        <div><span class="muted" data-t="plate"></span><br><b id="plate" dir="ltr" style="font-size:1.3rem"></b></div>
         <div style="text-align:right"><span id="op" class="pill" style="background:#374151;font-size:.95rem;padding:4px 12px"></span></div>
       </div>
     </div>
@@ -107,7 +107,7 @@ const t = (k, vars = {}) => String((I18N[lang] && I18N[lang][k]) || I18N.en[k] |
   .replace(/\{(\w)\}/g, (_, v) => vars[v] ?? '');
 
 function applyLang() {
-  document.documentElement.lang = lang;
+  applyDir(lang);
   document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); });
   if (last) render(last);
 }
@@ -185,7 +185,7 @@ function render(v) {
   let extra = '';
   if (v.status === 'espera') {
     extra = t('ahead', { n: v.ahead });
-    if (v.occupantPlate) extra += ' · ' + t('current', { p: v.occupantPlate });
+    if (v.occupantPlate) extra += ' · ' + t('current', { p: '\u2066' + v.occupantPlate.replace(/-/g, '\u2011') + '\u2069' }); // matrícula siempre de izquierda a derecha
   }
   $('ahead').textContent = extra;
   $('blocked').classList.toggle('hidden', !(v.dockBlocked && v.status === 'espera'));

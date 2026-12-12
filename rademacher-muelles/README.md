@@ -1,6 +1,6 @@
 # Rademacher SL · Gestión de muelles y turnos (Girona)
 
-Aplicación web para asignar los **14 muelles** a los chóferes, gestionar los **turnos por muelle** y permitir que el chófer avise desde su móvil de que ha **terminado la carga/descarga**, para que el siguiente sea llamado automáticamente. Interfaz del chófer en **16 idiomas**. Funciona en **Android (APK)** y en **iPhone** (app web instalable con avisos push).
+Aplicación web para asignar los **14 muelles** a los chóferes, gestionar los **turnos por muelle** y permitir que el chófer avise desde su móvil de que ha **terminado la carga/descarga**, para que el siguiente sea llamado automáticamente. Interfaz del chófer en **19 idiomas**. Funciona en **Android (APK)** y en **iPhone** (app web instalable con avisos push).
 
 ## Flujo operativo
 
@@ -29,7 +29,7 @@ Estados: `En espera` → `Llamado (su turno)` → `En muelle` → `Finalizado` (
 - **`/muelle`** (tablet de los mozos, con su propio PIN `MUELLE_PIN`): estado de cada muelle con la matrícula, botones grandes «Camión atracado» y «Finalizar · liberar muelle» (con confirmación). Sirve cuando el chófer olvida pulsar «Finalizada»: la app llama al siguiente al momento. Cada tablet puede mostrar solo sus muelles. No ve nombres ni teléfonos ni puede registrar, mover o cancelar camiones.
 - **`/pantalla`**: para una TV en la sala de chóferes; muestra los 14 muelles y rota el idioma cada 8 s.
 
-Idiomas: español, catalán, inglés, francés, alemán, italiano, portugués, neerlandés, polaco, rumano, búlgaro, ruso, ucraniano, checo, lituano y turco (`public/i18n.js`). Son traducciones fijas, no traducción automática en línea: funcionan sin internet externo y no envían datos a terceros. **Conviene que un hablante nativo revise cada idioma** antes de usarlo en producción.
+Idiomas: español, catalán, inglés, francés, alemán, italiano, portugués, neerlandés, polaco, rumano, búlgaro, ruso, ucraniano, checo, lituano, turco, árabe, árabe marroquí (dariya) y chino simplificado (`public/i18n.js`). El árabe y la dariya se muestran de derecha a izquierda; un móvil en «árabe (Marruecos)» abre la dariya. Son traducciones fijas, no traducción automática en línea: funcionan sin internet externo y no envían datos a terceros. **Conviene que un hablante nativo revise cada idioma** antes de usarlo en producción.
 
 ## Puesta en marcha
 
