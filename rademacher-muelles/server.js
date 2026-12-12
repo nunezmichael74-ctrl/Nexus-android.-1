@@ -65,6 +65,13 @@ function tr(lang, key, vars = {}) {
   const t = (I18N[lang] && I18N[lang][key]) || I18N.es[key] || key;
   return String(t).replace(/\{(\w)\}/g, (_, k) => (vars[k] ?? ''));
 }
+// Idioma del chófer: lo puede fijar la oficina o el propio chófer; gana el último que lo cambia.
+// La pantalla del chófer aplica el de la oficina en cuanto ve un cambio suyo (langBy + langAt).
+function setLang(v, lang, by) {
+  if (!I18N[lang]) return false;
+  v.lang = lang; v.langBy = by; v.langAt = now();
+  return true;
+}
 let pushQueue = []; // [{visit, key}]
 function queuePush(v, key) { if (v.push) pushQueue.push({ v, key }); }
 // Normas de seguridad que recibe el chófer en cuanto queda atracado en el muelle.
@@ -188,6 +195,7 @@ function driverView(v) {
     message: v.message || null,
     calledAt: v.calledAt || null, dockedAt: v.dockedAt || null, finishedAt: v.closedAt || null,
     safetyAt: v.safetyAt || null, safetyAck: v.safetyAck || null,
+    lang: v.lang || null, langBy: v.langBy || null, langAt: v.langAt || null,
     version,
   };
 }
@@ -369,7 +377,13 @@ async function api(req, res, pathname) {
     if (m === 'GET' && !action) return send(res, 200, { ...driverView(v), pushOn: !!v.push });
     if (m !== 'POST' || !action) return send(res, 405, { error: 'method' });
     const body = await readBody(req).catch(() => ({}));
-    if (action === 'lang') { v.lang = clean(body.lang, 5); save(); return send(res, 200, { ok: true }); }
+    if (action === 'lang') {
+      // «auto»: idioma detectado del móvil; solo se guarda si nadie lo ha elegido aún
+      const lang = clean(body.lang, 5);
+      if (body.auto && v.lang) return send(res, 200, driverView(v));
+      if (!setLang(v, lang, body.auto ? 'auto' : 'chofer')) return send(res, 400, { error: 'bad_lang' });
+      commit(); return send(res, 200, driverView(v));
+    }
     if (action === 'push') {
       if (!ACTIVE.includes(v.status)) return send(res, 409, { error: 'closed' });
       if (!validSubscription(body.subscription)) return send(res, 400, { error: 'bad_subscription' });
@@ -453,9 +467,10 @@ async function api(req, res, pathname) {
         id: ++state.seq, code: newCode(), plate,
         trailer: clean(b.trailer, 15).toUpperCase(), driver: clean(b.driver), carrier: clean(b.carrier),
         phone: clean(b.phone, 20), op: b.op === 'carga' ? 'carga' : 'descarga',
-        alcohol: !!b.alcohol, notes: clean(b.notes, 200), notesAt: clean(b.notes, 200) ? now() : null, lang: clean(b.lang, 5) || null,
+        alcohol: !!b.alcohol, notes: clean(b.notes, 200), notesAt: clean(b.notes, 200) ? now() : null, lang: null, langBy: null, langAt: null,
         dock, status: 'espera', createdAt: now(), queuedAt: now(), message: null,
       };
+      if (b.lang) setLang(v, clean(b.lang, 5), 'oficina'); // vacío = automático (idioma del móvil)
       state.visits.push(v);
       commit();
       return send(res, 201, officeVisit(v));
@@ -492,6 +507,10 @@ async function api(req, res, pathname) {
         case 'cancel':
           if (!ACTIVE.includes(v.status)) return send(res, 409, { error: 'closed' });
           v.status = 'cancelado'; v.closedAt = now(); v.closedBy = 'oficina'; break;
+        case 'lang': // la oficina cambia el idioma: la pantalla del chófer cambia sola
+          if (!ACTIVE.includes(v.status)) return send(res, 409, { error: 'closed' });
+          if (!setLang(v, clean(b.lang, 5), 'oficina')) return send(res, 400, { error: 'bad_lang' });
+          break;
         case 'notes': // observaciones de oficina: se ven al momento en la tablet del muelle
           if (!ACTIVE.includes(v.status)) return send(res, 409, { error: 'closed' });
           v.notes = clean(b.notes, 200); v.notesAt = v.notes ? now() : null; break;

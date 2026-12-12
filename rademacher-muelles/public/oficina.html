@@ -92,7 +92,11 @@ const mins = (ms) => Math.max(0, Math.round((Date.now() - ms) / 60000)) + ' min'
 let token = sessionStorage.getItem('tk') || '';
 let data = null;
 
-for (const [k, v] of Object.entries(I18N)) $('langSel').add(new Option(v._name, k, false, k === 'es'));
+$('langSel').add(new Option('Automático (idioma del móvil)', '', true, true));
+for (const [k, v] of Object.entries(I18N)) $('langSel').add(new Option(v._name, k));
+const BY = { oficina: 'elegido por oficina', chofer: 'elegido por el chófer', auto: 'del móvil' };
+const langOpts = (cur) => `<option value="" disabled ${cur ? '' : 'selected'}>🗣 ?</option>` +
+  Object.entries(I18N).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>🗣 ${esc(v._name)}</option>`).join('');
 
 async function call(url, body) {
   const r = await fetch(url, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
@@ -139,7 +143,7 @@ function render() {
           <span class="pill ${v.status}">${ST[v.status]}${v.status === 'espera' ? ' #' + i : ''}</span>
         </div>
         <div class="muted">${v.op === 'carga' ? '⬆ Carga' : '⬇ Descarga'} · ${esc(v.carrier || '')} ${v.driver ? '· ' + esc(v.driver) : ''}
-          ${v.alcohol ? ' · 🍷 IIEE' : ''} · 🗣 ${esc((v.lang || '?').toUpperCase())} · código <b>${v.code}</b></div>
+          ${v.alcohol ? ' · 🍷 IIEE' : ''} · código <b>${v.code}</b></div>
         <div class="muted">Llegada ${hhmm(v.createdAt)} (${mins(v.createdAt)})${v.calledAt ? ' · llamado ' + hhmm(v.calledAt) : ''}${v.dockedAt ? ' · en muelle ' + hhmm(v.dockedAt) : ''}</div>
         ${v.notes ? `<div class="muted">📝 ${esc(v.notes)}</div>` : ''}
         ${v.status === 'en_muelle' && v.safetyAt ? `<div class="muted">🦺 ${v.safetyAck ? 'Normas de seguridad leídas ' + hhmm(v.safetyAck) : '<b style="color:var(--wait)">Normas de seguridad enviadas, sin confirmar</b>'}</div>` : ''}
@@ -149,6 +153,7 @@ function render() {
           <button class="small ok" data-a="finish" data-id="${v.id}">Finalizar</button>
           ${v.status === 'espera' && i > 1 ? `<button class="small secondary" data-a="up" data-id="${v.id}">▲ Subir</button>` : ''}
           <select data-a="move" data-id="${v.id}">${dockOpts(v.dock)}</select>
+          <select data-a="lang" data-id="${v.id}" title="Idioma del chófer (${v.lang ? BY[v.langBy] || '' : 'aún sin idioma'}): al cambiarlo, su pantalla cambia sola">${langOpts(v.lang)}</select>
           <select data-a="message" data-id="${v.id}"><option value="">✉ Mensaje…</option>${Object.entries(MSG).map(([k2, l]) => `<option value="${k2}">${l}</option>`).join('')}</select>
           <button class="small secondary" data-a="notes" data-id="${v.id}" title="Observaciones para el muelle">📝</button>
           <button class="small secondary" data-a="ticket" data-id="${v.id}">🎫</button>
@@ -188,6 +193,7 @@ $('docks').addEventListener('change', async (e) => {
   const s = e.target; if (s.tagName !== 'SELECT' || !s.value) return;
   const id = Number(s.dataset.id);
   if (s.dataset.a === 'move') await call(`/api/office/visits/${id}`, { action: 'move', dock: Number(s.value) });
+  if (s.dataset.a === 'lang') await call(`/api/office/visits/${id}`, { action: 'lang', lang: s.value });
   if (s.dataset.a === 'message') await call(`/api/office/visits/${id}`, { action: 'message', key: s.value });
   load();
 });
@@ -198,7 +204,7 @@ $('newForm').onsubmit = async (e) => {
   const body = Object.fromEntries(f.entries());
   body.alcohol = f.get('alcohol') === 'on'; body.dock = Number(body.dock);
   const v = await call('/api/office/visits', body);
-  e.target.reset(); $('langSel').value = 'es';
+  e.target.reset(); $('langSel').value = '';
   await load(); showTicket(v);
 };
 
