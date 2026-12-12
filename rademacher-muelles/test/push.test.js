@@ -14,11 +14,12 @@ const ece = require('http_ece');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'muelles-push-'));
 process.env.DATA_FILE = path.join(tmp, 'state.json');
 process.env.OFFICE_PIN = '9999';
+process.env.APK_URL = 'https://example.test/RademacherMuelles.apk'; // sin red en las pruebas
 process.env.PUSH_ALLOW_ANY = '1';                 // permitir el servicio push simulado
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';   // certificado autofirmado del simulador
 execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=localhost', '-days', '1',
   '-keyout', path.join(tmp, 'k.pem'), '-out', path.join(tmp, 'c.pem')], { stdio: 'ignore' });
-const { server } = require('../server');
+const { server, pickMuellesApk } = require('../server');
 
 let base, token, pushBase;
 const received = [];
@@ -124,8 +125,22 @@ test('suscripción caducada (410) se elimina', async () => {
 test('enlace único del cartel /app: Android descarga el APK, iPhone ve la página de instalación', async () => {
   const android = await fetch(base + '/app', { redirect: 'manual', headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/130 Mobile' } });
   assert.equal(android.status, 302);
-  assert.match(android.headers.get('location'), /releases\/latest\/download\/RademacherMuelles\.apk$/);
+  assert.equal(android.headers.get('location'), process.env.APK_URL);
   const iphone = await fetch(base + '/app', { redirect: 'manual', headers: { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) Safari/604.1' } });
   assert.equal(iphone.status, 200);
   assert.match(await iphone.text(), /id="ios"/);
+});
+
+test('el QR elige el APK de muelles aunque la última release sea de Nexus', () => {
+  const rel = (tag, date, names) => ({ tag_name: tag, published_at: date, draft: false,
+    assets: names.map((n) => ({ name: n, browser_download_url: `https://gh/${tag}/${n}` })) });
+  const list = [
+    rel('v1.1.10', '2026-12-12T16:53:47Z', ['Nexus-1.1.10.apk']),
+    rel('muelles-v1.0.6', '2026-11-20T23:35:34Z', ['RademacherMuelles-1.0.6.apk']),
+    rel('muelles-v1.0.9', '2026-11-21T00:01:02Z', ['RademacherMuelles-1.0.9.apk', 'RademacherMuelles.apk']),
+    rel('muelles-v1.0.10', '2026-11-21T08:35:56Z', ['RademacherMuelles-1.0.10.apk', 'RademacherMuelles.apk']),
+  ];
+  assert.equal(pickMuellesApk(list), 'https://gh/muelles-v1.0.10/RademacherMuelles.apk');
+  assert.equal(pickMuellesApk([list[0]]), null);
+  assert.equal(pickMuellesApk(null), null);
 });

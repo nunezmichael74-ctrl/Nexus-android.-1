@@ -277,11 +277,47 @@ function serveManifest(req, res) {
 }
 
 // Enlace único del cartel (QR): Android descarga el APK; iPhone y resto ven la página de instalación.
-const APK_URL = process.env.APK_URL ||
-  'https://github.com/nunezmichael74-ctrl/Nexus-android.-1/releases/latest/download/RademacherMuelles.apk';
-function serveAppLink(req, res) {
+// Ojo: no se usa "releases/latest" porque el repositorio publica también las versiones de Nexus
+// (v1.1.x) y GitHub marca como "latest" la más reciente, que no trae RademacherMuelles.apk (404).
+// Se busca la versión "muelles-v*" más reciente que tenga el APK y se guarda en caché.
+const REPO = 'nunezmichael74-ctrl/Nexus-android.-1';
+const APK_NAME = 'RademacherMuelles.apk';
+const APK_FALLBACK = `https://github.com/${REPO}/releases`;
+const APK_CACHE_MS = 15 * 60 * 1000;
+let apkCache = { url: null, at: 0 };
+
+// Elige, de la lista de releases de la API de GitHub, el APK de la app de muelles más reciente.
+function pickMuellesApk(releases) {
+  const ok = (Array.isArray(releases) ? releases : [])
+    .filter((r) => r && !r.draft && /^muelles-/.test(r.tag_name || ''))
+    .map((r) => ({ at: Date.parse(r.published_at || r.created_at || 0) || 0,
+      asset: (r.assets || []).find((a) => a.name === APK_NAME) }))
+    .filter((r) => r.asset && r.asset.browser_download_url)
+    .sort((a, b) => b.at - a.at);
+  return ok.length ? ok[0].asset.browser_download_url : null;
+}
+
+async function resolveApkUrl() {
+  if (process.env.APK_URL) return process.env.APK_URL;
+  if (apkCache.url && Date.now() - apkCache.at < APK_CACHE_MS) return apkCache.url;
+  try {
+    const r = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=50`, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'rademacher-muelles' },
+      signal: AbortSignal.timeout(5000) });
+    if (r.ok) {
+      const url = pickMuellesApk(await r.json());
+      if (url) { apkCache = { url, at: Date.now() }; return url; }
+    }
+  } catch (e) { console.warn('No se pudo consultar las releases de GitHub:', e.message); }
+  return apkCache.url || APK_FALLBACK;   // última buena conocida o, si no, la página de releases
+}
+
+async function serveAppLink(req, res) {
   const ua = String(req.headers['user-agent'] || '');
-  if (/Android/i.test(ua)) { res.writeHead(302, { Location: APK_URL, 'Cache-Control': 'no-store' }); return res.end(); }
+  if (/Android/i.test(ua)) {
+    const url = await resolveApkUrl();
+    res.writeHead(302, { Location: url, 'Cache-Control': 'no-store' }); return res.end();
+  }
   return serveStatic(req, res, '/instalar.html');
 }
 
@@ -462,4 +498,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { server };
+module.exports = { server, pickMuellesApk };
