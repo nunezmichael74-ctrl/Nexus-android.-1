@@ -22,6 +22,8 @@ const webpush = require('web-push');
 const PORT = Number(process.env.PORT || 3000);
 const DOCKS = Number(process.env.DOCKS || 14);
 const OFFICE_PIN = String(process.env.OFFICE_PIN || '1234');
+// PIN de las tablets de muelle (mozos). Sin él, la pantalla /muelle queda desactivada.
+const MUELLE_PIN = process.env.MUELLE_PIN ? String(process.env.MUELLE_PIN) : '';
 const RETENTION_DAYS = Number(process.env.RETENTION_DAYS || 7);
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'state.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -205,6 +207,25 @@ function kpis() {
   };
 }
 
+// Vista de la tablet de muelle: lo justo para trabajar (sin nombre ni teléfono del chófer).
+function muelleView() {
+  return {
+    version,
+    docks: state.docks.map((d) => {
+      const q = dockQueue(d.id);
+      const cur = q.find((v) => v.status === 'turno' || v.status === 'en_muelle');
+      const next = q.find((v) => v.status === 'espera');
+      return {
+        id: d.id, blocked: d.blocked,
+        current: cur ? { id: cur.id, plate: cur.plate, trailer: cur.trailer, op: cur.op, alcohol: cur.alcohol,
+          status: cur.status, calledAt: cur.calledAt, dockedAt: cur.dockedAt || null } : null,
+        next: next ? next.plate : null,
+        waiting: q.filter((v) => v.status === 'espera').length,
+      };
+    }),
+  };
+}
+
 // La oficina ve si el chófer tiene avisos activados, pero nunca la suscripción en sí.
 function officeVisit(v) { const { push, ...rest } = v; return { ...rest, pushOn: !!push }; }
 
@@ -226,16 +247,18 @@ function broadcast() {
 setInterval(() => { for (const res of clients) res.write(': ping\n\n'); }, 25000).unref();
 setInterval(purge, 3600000).unref();
 
-// ---------------------------------------------------------------- auth oficina
-const tokens = new Map(); // token -> expiry
+// ---------------------------------------------------------------- auth oficina y tablets de muelle
+const tokens = new Map(); // token -> { exp, role: 'office' | 'muelle' }
 const failed = new Map(); // ip -> {n, until}
-function isOffice(req) {
+function roleOf(req) {
   const t = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-  const exp = tokens.get(t);
-  if (!exp) return false;
-  if (exp < now()) { tokens.delete(t); return false; }
-  return true;
+  const s = tokens.get(t);
+  if (!s) return null;
+  if (s.exp < now()) { tokens.delete(t); return null; }
+  return s.role;
 }
+const isOffice = (req) => roleOf(req) === 'office';
+const isMuelle = (req) => roleOf(req) === 'muelle';
 function safeEqual(a, b) {
   const ha = crypto.createHash('sha256').update(a).digest();
   const hb = crypto.createHash('sha256').update(b).digest();
@@ -293,6 +316,7 @@ function serveStatic(req, res, pathname) {
   else if (/^\/c\/[A-Za-z0-9]+\/?$/.test(file) || file === '/chofer') file = '/chofer.html';
   else if (file === '/oficina') file = '/oficina.html';
   else if (file === '/pantalla') file = '/pantalla.html';
+  else if (file === '/muelle') file = '/muelle.html';
   const full = path.normalize(path.join(PUBLIC_DIR, file));
   if (!full.startsWith(PUBLIC_DIR + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(full, (err, data) => {
@@ -349,22 +373,47 @@ async function api(req, res, pathname) {
     }
   }
 
-  // ---- Oficina: login
-  if (m === 'POST' && pathname === '/api/office/login') {
+  // ---- Oficina y tablets de muelle: login con PIN (mismo bloqueo tras 5 intentos fallidos)
+  if (m === 'POST' && (pathname === '/api/office/login' || pathname === '/api/muelle/login')) {
+    const role = pathname === '/api/office/login' ? 'office' : 'muelle';
+    const pin = role === 'office' ? OFFICE_PIN : MUELLE_PIN;
+    if (!pin) return send(res, 403, { error: 'muelle_disabled' });
     const fwd = process.env.TRUST_PROXY ? String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() : '';
     const ip = fwd || req.socket.remoteAddress || '?';
     const f = failed.get(ip);
     if (f && f.until > now()) return send(res, 429, { error: 'too_many_attempts' });
     const body = await readBody(req).catch(() => ({}));
-    if (!safeEqual(String(body.pin || ''), OFFICE_PIN)) {
+    if (!safeEqual(String(body.pin || ''), pin)) {
       const n = (f ? f.n : 0) + 1;
       failed.set(ip, { n, until: n >= 5 ? now() + 60000 : 0 });
       return send(res, 401, { error: 'bad_pin' });
     }
     failed.delete(ip);
     const token = crypto.randomBytes(24).toString('hex');
-    tokens.set(token, now() + 12 * 3600000);
+    tokens.set(token, { exp: now() + 12 * 3600000, role });
     return send(res, 200, { token });
+  }
+
+  // ---- Tablet de muelle (mozos): solo ve los muelles y puede marcar «atracado» y «finalizar»
+  if (pathname.startsWith('/api/muelle/')) {
+    if (!isMuelle(req)) return send(res, 401, { error: 'unauthorized' });
+    if (m === 'GET' && pathname === '/api/muelle/state') return send(res, 200, muelleView());
+    if ((match = pathname.match(/^\/api\/muelle\/visits\/(\d+)$/)) && m === 'POST') {
+      const v = state.visits.find((x) => x.id === Number(match[1]));
+      if (!v) return send(res, 404, { error: 'not_found' });
+      const b = await readBody(req).catch(() => ({}));
+      // Solo el camión que ocupa el muelle (llamado o atracado); nunca uno en espera.
+      if (v.status !== 'turno' && v.status !== 'en_muelle') return send(res, 409, { error: 'not_at_dock', view: muelleView() });
+      if (b.action === 'docked') {
+        if (v.status === 'turno') { v.status = 'en_muelle'; v.dockedAt = now(); }
+      } else if (b.action === 'finish') {
+        v.status = 'finalizado'; v.closedAt = now(); v.closedBy = 'muelle';
+        if (!v.dockedAt) v.dockedAt = v.calledAt;
+      } else return send(res, 400, { error: 'bad_action' });
+      commit();
+      return send(res, 200, muelleView());
+    }
+    return send(res, 404, { error: 'not_found' });
   }
 
   if (pathname.startsWith('/api/office/')) {
@@ -459,6 +508,8 @@ if (require.main === module) {
   server.listen(PORT, () => {
     console.log(`Rademacher · Muelles en http://localhost:${PORT}  (${DOCKS} muelles)`);
     if (!process.env.OFFICE_PIN) console.warn('AVISO: usando PIN de oficina por defecto (1234). Defina OFFICE_PIN.');
+    if (!MUELLE_PIN) console.warn('AVISO: pantalla de muelle (/muelle) desactivada. Defina MUELLE_PIN para las tablets.');
+    else if (MUELLE_PIN === OFFICE_PIN) console.warn('AVISO: MUELLE_PIN es igual que OFFICE_PIN; use uno distinto.');
   });
 }
 

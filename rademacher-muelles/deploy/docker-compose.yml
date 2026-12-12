@@ -6,6 +6,7 @@ services:
     restart: unless-stopped
     environment:
       OFFICE_PIN: ${OFFICE_PIN:?Defina OFFICE_PIN en .env}
+      MUELLE_PIN: ${MUELLE_PIN:-}   # PIN de las tablets de muelle; vacío = /muelle desactivado
       RETENTION_DAYS: ${RETENTION_DAYS:-7}
       DOCKS: ${DOCKS:-14}
       TZ: Europe/Madrid
