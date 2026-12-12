@@ -20,7 +20,7 @@ Estados: `En espera` → `Llamado (su turno)` → `En muelle` → `Finalizado` (
 
 - **`/oficina`** (PIN): registro de llegadas, vista de los 14 muelles con su cola, mover chófer a otro muelle, adelantar en la cola, cerrar/abrir muelle (avería, limpieza…), finalizar/cancelar, reimprimir ticket y **enviar mensajes predefinidos** que el chófer recibe traducidos (acuda a oficina, documentos listos, retraso, abra puertas, motor/freno/calzos).
   KPIs del día: finalizados, cargas, descargas, **tiempo medio de espera** y **tiempo medio en muelle** (útiles para analizar el *dock-to-stock* y la saturación de muelles).
-- **`/c/CÓDIGO`** (móvil del chófer): sin instalación ni registro. Idioma detectado del teléfono y seleccionable.
+- **`/c/CÓDIGO`** (móvil del chófer): sin instalación ni registro. Idioma detectado del teléfono y seleccionable. **Si la oficina marca el idioma** (al registrar o después, en la tarjeta del camión), la pantalla del chófer cambia sola, aunque ya la tenga abierta; gana el último que lo cambie (oficina o chófer).
   - **iPhone (iOS 16.4+)**: Compartir → «Añadir a pantalla de inicio» y abrir desde el icono → botón «Activar avisos de turno». Recibe notificación de turno, cambio de muelle y mensajes de oficina aunque la app esté cerrada.
   - **Android en navegador** (Chrome): el mismo botón activa las notificaciones push sin instalar nada.
   - **Normas de seguridad automáticas al atracar** (lo marque el chófer, la oficina o el mozo): 1) apagar el motor, echar el freno de mano y poner los calzos, 2) seguir las indicaciones del mozo, 3) chaleco reflectante y botas de seguridad obligatorios. Llegan como notificación y como ventana que el chófer debe confirmar con «Entendido»; oficina y tablet de muelle ven si las ha confirmado.

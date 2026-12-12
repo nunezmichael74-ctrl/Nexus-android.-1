@@ -177,6 +177,15 @@ public class MainActivity extends Activity {
         private final Context ctx;
         Bridge(Context ctx) { this.ctx = ctx; }
 
+        /** Botón «Salir» de la página del chófer: vuelve a la pantalla de acceso y cierra la app. */
+        @JavascriptInterface
+        public void exit() {
+            runOnUiThread(() -> {
+                webView.loadUrl(serverUrl + "/chofer");
+                moveTaskToBack(true);
+            });
+        }
+
         @JavascriptInterface
         public void alert(String text) {
             vibrate();

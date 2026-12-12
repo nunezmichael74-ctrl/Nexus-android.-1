@@ -67,8 +67,9 @@
     <div class="actions">
       <button id="btnArrived" class="hidden" data-t="btnArrived"></button>
       <button id="btnFinished" class="ok hidden" data-t="btnFinished"></button>
+      <button id="btnExit" class="hidden" data-t="btnExit"></button>
     </div>
-    <p class="muted" style="text-align:center;margin-top:16px" data-t="keepOpen"></p>
+    <p id="keepOpen" class="muted" style="text-align:center;margin-top:16px" data-t="keepOpen"></p>
     <p id="iosHint" class="notice hidden" data-t="iosHint"></p>
     <button id="btnSound" class="secondary" style="width:100%">🔔 <span data-t="notifOn"></span></button>
     <p id="notifOk" class="muted hidden" style="text-align:center;font-weight:700" data-t="notifActive"></p>
@@ -101,15 +102,35 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 let lang = pickLang(store.get('lang'));
 let code = (location.pathname.match(/^\/c\/([A-Za-z0-9]+)/) || [])[1] || store.get('code') || '';
 code = code.toUpperCase();
+// Visitas de las que el chófer ya pulsó «Salir». En iPhone, el icono de la pantalla de inicio
+// abre siempre la dirección con la que se instaló (/c/CÓDIGO): si es una visita ya cerrada,
+// se muestra directamente la pantalla de acceso.
+const exitedCodes = () => { try { return JSON.parse(store.get('exitedCodes') || '[]'); } catch { return []; } };
+if (code && exitedCodes().includes(code)) { code = ''; history.replaceState(null, '', '/chofer'); }
 let last = null, audio = null;
 
 const t = (k, vars = {}) => String((I18N[lang] && I18N[lang][k]) || I18N.en[k] || k)
   .replace(/\{(\w)\}/g, (_, v) => vars[v] ?? '');
 
-function applyLang() {
+function translateUi() {
   applyDir(lang);
+  $('lang').value = lang;
   document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); });
+}
+function applyLang() {
+  translateUi();
   if (last) render(last);
+}
+// Idioma elegido por la oficina: se aplica solo, también con la página ya abierta.
+let officeLangAt = null;
+function syncOfficeLang(v) {
+  if (v.langBy !== 'oficina' || !v.langAt || v.langAt === officeLangAt || !I18N[v.lang]) return;
+  officeLangAt = v.langAt;
+  if (v.lang !== lang) { lang = v.lang; store.set('lang', lang); translateUi(); }
+}
+// Primera carga sin idioma elegido por nadie: se guarda el del móvil para los avisos push.
+function reportAutoLang(v) {
+  if (!v.lang && code) fetch(`/api/driver/${code}/lang`, { method: 'POST', body: JSON.stringify({ lang, auto: true }) }).catch(() => {});
 }
 for (const [k, v] of Object.entries(I18N)) $('lang').add(new Option(v._name, k, false, k === lang));
 $('lang').onchange = (e) => {
@@ -175,6 +196,7 @@ $('btnSound').onclick = async () => {
 
 // ---- render
 function render(v) {
+  syncOfficeLang(v);
   const prev = last; last = v;
   $('login').classList.add('hidden'); $('view').classList.remove('hidden');
   $('plate').textContent = v.plate;
@@ -191,6 +213,10 @@ function render(v) {
   $('blocked').classList.toggle('hidden', !(v.dockBlocked && v.status === 'espera'));
   $('btnArrived').classList.toggle('hidden', v.status !== 'turno');
   $('btnFinished').classList.toggle('hidden', !(v.status === 'turno' || v.status === 'en_muelle'));
+  // Visita terminada o cancelada: botón para salir de la pantalla
+  const closed = v.status === 'finalizado' || v.status === 'cancelado';
+  $('btnExit').classList.toggle('hidden', !closed);
+  $('keepOpen').classList.toggle('hidden', closed);
   document.title = `${t('dock')} ${v.dock} · ${v.plate}`;
   const active = v.status === 'espera' || v.status === 'turno' || v.status === 'en_muelle';
   $('iosHint').classList.toggle('hidden', !(isIOS && !standalone && active));
@@ -239,7 +265,7 @@ $('loginForm').onsubmit = (e) => {
   code = $('codeInput').value.trim().toUpperCase();
   history.replaceState(null, '', '/c/' + code);
   $('manifest').href = '/manifest.webmanifest?c=' + encodeURIComponent(code);
-  load().then(() => { if (last) fetch(`/api/driver/${code}/lang`, { method: 'POST', body: JSON.stringify({ lang }) }).catch(() => {}); });
+  load().then(() => { if (last) reportAutoLang(last); });
 };
 
 async function act(action) {
@@ -247,6 +273,17 @@ async function act(action) {
   const j = await r.json(); render(j.view || j);
 }
 $('btnArrived').onclick = () => act('arrive');
+// Salir: olvida el código de esta visita y vuelve a la pantalla de acceso (lista para la próxima).
+// Dentro de la app Android, además, la manda a segundo plano.
+$('btnExit').onclick = () => {
+  store.set('exitedCodes', JSON.stringify([code, ...exitedCodes().filter((c) => c !== code)].slice(0, 20)));
+  store.set('code', ''); code = ''; last = null;
+  history.replaceState(null, '', '/chofer');
+  $('manifest').href = '/manifest.webmanifest';
+  if (window.RademacherApp && RademacherApp.exit) { try { RademacherApp.exit(); } catch {} }
+  showLogin();
+  $('codeInput').value = '';
+};
 $('btnFinished').onclick = () => { $('confirmText').textContent = t('confirmFinish'); $('confirmDlg').showModal(); };
 $('cNo').onclick = () => $('confirmDlg').close();
 $('cYes').onclick = () => { $('confirmDlg').close(); act('finish'); };
@@ -269,8 +306,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && co
 // El icono de pantalla de inicio (iPhone) abrirá directamente el turno de este código
 if (code) $('manifest').href = '/manifest.webmanifest?c=' + encodeURIComponent(code);
 applyLang();
-if (code) fetch(`/api/driver/${code}/lang`, { method: 'POST', body: JSON.stringify({ lang }) }).catch(() => {});
-load();
+load().then(() => { if (last) reportAutoLang(last); });
 connect();
 </script>
 </body>
