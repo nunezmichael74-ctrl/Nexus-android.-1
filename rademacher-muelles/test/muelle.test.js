@@ -54,6 +54,11 @@ test('el mozo finaliza y la app llama al siguiente; no puede tocar camiones en e
   assert.equal((await j(`/api/muelle/visits/${a.id}`, { method: 'POST', tok: muelle, body: { action: 'cancel' } })).status, 400);
   st = (await j(`/api/muelle/visits/${a.id}`, { method: 'POST', tok: muelle, body: { action: 'docked' } })).body;
   assert.equal(st.docks[5].current.status, 'en_muelle');
+  // marcado por el mozo: el chófer recibe igualmente las normas de seguridad
+  assert.ok(st.docks[5].current.safetyAt); assert.equal(st.docks[5].current.safetyAck, null);
+  assert.ok((await j(`/api/driver/${a.code}`)).body.safetyAt);
+  await j(`/api/driver/${a.code}/safetyack`, { method: 'POST' });
+  assert.ok((await j('/api/muelle/state', { tok: muelle })).body.docks[5].current.safetyAck);
   st = (await j(`/api/muelle/visits/${a.id}`, { method: 'POST', tok: muelle, body: { action: 'finish' } })).body;
   assert.equal(st.docks[5].current.plate, 'MZ2'); assert.equal(st.docks[5].current.status, 'turno');
   // la oficina ve quién lo cerró; el chófer ve su turno
@@ -67,4 +72,11 @@ test('el mozo finaliza y la app llama al siguiente; no puede tocar camiones en e
 test('la página de la tablet se sirve en /muelle', async () => {
   const r = await fetch(base + '/muelle');
   assert.equal(r.status, 200); assert.match(await r.text(), /Tablet de muelle/);
+});
+
+test('si la oficina marca «En muelle», también se envían las normas', async () => {
+  const v = (await j('/api/office/visits', { method: 'POST', tok: office, body: { plate: 'OF1', dock: 12 } })).body;
+  await j(`/api/office/visits/${v.id}`, { method: 'POST', tok: office, body: { action: 'docked' } });
+  const d = (await j(`/api/driver/${v.code}`)).body;
+  assert.equal(d.status, 'en_muelle'); assert.ok(d.safetyAt);
 });
