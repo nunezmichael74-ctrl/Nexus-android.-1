@@ -102,6 +102,11 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 let lang = pickLang(store.get('lang'));
 let code = (location.pathname.match(/^\/c\/([A-Za-z0-9]+)/) || [])[1] || store.get('code') || '';
 code = code.toUpperCase();
+// Visitas de las que el chófer ya pulsó «Salir». En iPhone, el icono de la pantalla de inicio
+// abre siempre la dirección con la que se instaló (/c/CÓDIGO): si es una visita ya cerrada,
+// se muestra directamente la pantalla de acceso.
+const exitedCodes = () => { try { return JSON.parse(store.get('exitedCodes') || '[]'); } catch { return []; } };
+if (code && exitedCodes().includes(code)) { code = ''; history.replaceState(null, '', '/chofer'); }
 let last = null, audio = null;
 
 const t = (k, vars = {}) => String((I18N[lang] && I18N[lang][k]) || I18N.en[k] || k)
@@ -271,6 +276,7 @@ $('btnArrived').onclick = () => act('arrive');
 // Salir: olvida el código de esta visita y vuelve a la pantalla de acceso (lista para la próxima).
 // Dentro de la app Android, además, la manda a segundo plano.
 $('btnExit').onclick = () => {
+  store.set('exitedCodes', JSON.stringify([code, ...exitedCodes().filter((c) => c !== code)].slice(0, 20)));
   store.set('code', ''); code = ''; last = null;
   history.replaceState(null, '', '/chofer');
   $('manifest').href = '/manifest.webmanifest';
