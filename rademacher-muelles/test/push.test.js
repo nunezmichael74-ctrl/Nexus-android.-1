@@ -129,3 +129,23 @@ test('enlace único del cartel /app: Android descarga el APK, iPhone ve la pági
   assert.equal(iphone.status, 200);
   assert.match(await iphone.text(), /id="ios"/);
 });
+
+test('al atracar, el chófer recibe las 3 normas de seguridad en su idioma y puede confirmarlas', async () => {
+  const v = (await j('/api/office/visits', { method: 'POST', auth: true, body: { plate: 'SAFE1', dock: 11 } })).body;
+  const dev = device();
+  await j(`/api/driver/${v.code}/lang`, { method: 'POST', body: { lang: 'ro' } });
+  await j(`/api/driver/${v.code}/push`, { method: 'POST', body: { subscription: { endpoint: pushBase + '/sub-safe', keys: dev.keys } } });
+  assert.equal((await j(`/api/driver/${v.code}`)).body.safetyAt, null);
+  received.length = 0;
+  const view = (await j(`/api/driver/${v.code}/arrive`, { method: 'POST' })).body;
+  assert.equal(view.status, 'en_muelle'); assert.ok(view.safetyAt); assert.equal(view.safetyAck, null);
+  await waitFor(1);
+  assert.equal(received.length, 1);
+  const p = decrypt(dev, received[0].body);
+  assert.equal(p.body, 'Reguli de siguranță la rampă:\n1. Opriți motorul și puneți penele de roată.\n2. Urmați indicațiile lucrătorului din depozit.\n3. Vesta reflectorizantă și bocancii de protecție sunt obligatorii pentru accesul la rampă.');
+  const acked = (await j(`/api/driver/${v.code}/safetyack`, { method: 'POST' })).body;
+  assert.ok(acked.safetyAck);
+  const q = (await j('/api/office/state', { auth: true })).body.docks[10].queue[0];
+  assert.ok(q.safetyAck);
+  await j(`/api/driver/${v.code}/finish`, { method: 'POST' });
+});

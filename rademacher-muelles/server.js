@@ -67,6 +67,16 @@ function tr(lang, key, vars = {}) {
 }
 let pushQueue = []; // [{visit, key}]
 function queuePush(v, key) { if (v.push) pushQueue.push({ v, key }); }
+// Normas de seguridad que recibe el chófer en cuanto queda atracado en el muelle.
+const SAFETY_RULES = ['s_engine', 's_follow', 's_ppe'];
+/** Marca el camión como atracado (lo haga el chófer, la oficina o el mozo) y le envía las normas. */
+function markDocked(v) {
+  if (v.status !== 'turno') return false;
+  v.status = 'en_muelle'; v.dockedAt = now();
+  v.safetyAt = now(); v.safetyAck = null;
+  queuePush(v, 'safety');
+  return true;
+}
 function flushPush() {
   const byVisit = new Map();
   for (const item of pushQueue) {
@@ -78,7 +88,10 @@ function flushPush() {
   for (const { v, key } of byVisit.values()) {
     const sub = v.push;
     if (!sub) continue;
-    const body = tr(v.lang || 'es', key, { d: v.dock });
+    const lang = v.lang || 'es';
+    const body = key === 'safety'
+      ? `${tr(lang, 'safetyTitle')}:\n${SAFETY_RULES.map((k, i) => `${i + 1}. ${tr(lang, k)}`).join('\n')}`
+      : tr(lang, key, { d: v.dock });
     const payload = JSON.stringify({ title: `Rademacher · ${tr(v.lang || 'es', 'dock')} ${v.dock}`, body, url: `/c/${v.code}`, tag: v.code });
     webpush.sendNotification(sub, payload, { TTL: 3600, urgency: 'high' }).catch((err) => {
       if (err && (err.statusCode === 404 || err.statusCode === 410)) { // suscripción caducada
@@ -174,6 +187,7 @@ function driverView(v) {
     dockBlocked: !!(dock && dock.blocked),
     message: v.message || null,
     calledAt: v.calledAt || null, dockedAt: v.dockedAt || null, finishedAt: v.closedAt || null,
+    safetyAt: v.safetyAt || null, safetyAck: v.safetyAck || null,
     version,
   };
 }
@@ -218,7 +232,8 @@ function muelleView() {
       return {
         id: d.id, blocked: d.blocked,
         current: cur ? { id: cur.id, plate: cur.plate, trailer: cur.trailer, op: cur.op, alcohol: cur.alcohol,
-          status: cur.status, calledAt: cur.calledAt, dockedAt: cur.dockedAt || null } : null,
+          status: cur.status, calledAt: cur.calledAt, dockedAt: cur.dockedAt || null,
+          safetyAt: cur.safetyAt || null, safetyAck: cur.safetyAck || null } : null,
         next: next ? next.plate : null,
         waiting: q.filter((v) => v.status === 'espera').length,
       };
@@ -344,7 +359,7 @@ async function api(req, res, pathname) {
   if (m === 'GET' && pathname === '/api/public') return send(res, 200, publicView());
 
   // ---- Chófer
-  if ((match = pathname.match(/^\/api\/driver\/([A-Za-z0-9]{3,10})(?:\/(arrive|finish|ack|lang|push))?$/))) {
+  if ((match = pathname.match(/^\/api\/driver\/([A-Za-z0-9]{3,10})(?:\/(arrive|finish|ack|lang|push|safetyack))?$/))) {
     const code = match[1].toUpperCase();
     const v = state.visits.find((x) => x.code === code);
     if (!v) return send(res, 404, { error: 'not_found' });
@@ -360,10 +375,14 @@ async function api(req, res, pathname) {
       save();
       return send(res, 200, { ok: true });
     }
+    if (action === 'safetyack') {
+      if (v.safetyAt && !v.safetyAck) { v.safetyAck = now(); commit(); }
+      return send(res, 200, driverView(v));
+    }
     if (action === 'ack') { if (v.message) v.message.read = true; commit(); return send(res, 200, driverView(v)); }
     if (action === 'arrive') {
       if (v.status !== 'turno') return send(res, 409, { error: 'not_your_turn', view: driverView(v) });
-      v.status = 'en_muelle'; v.dockedAt = now(); commit();
+      markDocked(v); commit();
       return send(res, 200, driverView(v));
     }
     if (action === 'finish') {
@@ -405,7 +424,7 @@ async function api(req, res, pathname) {
       // Solo el camión que ocupa el muelle (llamado o atracado); nunca uno en espera.
       if (v.status !== 'turno' && v.status !== 'en_muelle') return send(res, 409, { error: 'not_at_dock', view: muelleView() });
       if (b.action === 'docked') {
-        if (v.status === 'turno') { v.status = 'en_muelle'; v.dockedAt = now(); }
+        markDocked(v);
       } else if (b.action === 'finish') {
         v.status = 'finalizado'; v.closedAt = now(); v.closedBy = 'muelle';
         if (!v.dockedAt) v.dockedAt = v.calledAt;
@@ -462,7 +481,7 @@ async function api(req, res, pathname) {
           if (i > 0) { const t = q[i - 1].queuedAt; q[i - 1].queuedAt = v.queuedAt; v.queuedAt = t; }
           break;
         }
-        case 'docked': if (v.status === 'turno') { v.status = 'en_muelle'; v.dockedAt = now(); } break;
+        case 'docked': markDocked(v); break;
         case 'finish':
           if (!ACTIVE.includes(v.status)) return send(res, 409, { error: 'closed' });
           v.status = 'finalizado'; v.closedAt = now(); v.closedBy = 'oficina';

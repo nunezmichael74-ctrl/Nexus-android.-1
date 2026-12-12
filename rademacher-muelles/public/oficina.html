@@ -142,6 +142,7 @@ function render() {
           ${v.alcohol ? ' · 🍷 IIEE' : ''} · 🗣 ${esc((v.lang || '?').toUpperCase())} · código <b>${v.code}</b></div>
         <div class="muted">Llegada ${hhmm(v.createdAt)} (${mins(v.createdAt)})${v.calledAt ? ' · llamado ' + hhmm(v.calledAt) : ''}${v.dockedAt ? ' · en muelle ' + hhmm(v.dockedAt) : ''}</div>
         ${v.notes ? `<div class="muted">📝 ${esc(v.notes)}</div>` : ''}
+        ${v.status === 'en_muelle' && v.safetyAt ? `<div class="muted">🦺 ${v.safetyAck ? 'Normas de seguridad leídas ' + hhmm(v.safetyAck) : '<b style="color:var(--wait)">Normas de seguridad enviadas, sin confirmar</b>'}</div>` : ''}
         ${v.message && !v.message.read ? `<div class="muted">✉ ${MSG[v.message.key] || 'Cambio de muelle'} (sin leer)</div>` : ''}
         <div class="tools">
           ${v.status === 'turno' ? `<button class="small" data-a="docked" data-id="${v.id}">En muelle</button>` : ''}

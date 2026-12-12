@@ -123,6 +123,7 @@ function render() {
       body = `<div><span class="pill ${c.status}" style="${c.status === 'turno' ? 'background:var(--wait)' : ''}">${c.status === 'turno' ? 'Llamado, llegando' : 'Atracado'}</span></div>
         <div class="plate">${esc(c.plate)}${c.trailer ? ' <span class="since">/ ' + esc(c.trailer) + '</span>' : ''}</div>
         <div class="since">${op}${c.alcohol ? ' · 🍷 IIEE' : ''}<br>${since}</div>
+        ${c.status === 'en_muelle' && c.safetyAt ? `<div class="since">🦺 ${c.safetyAck ? 'Normas de seguridad leídas por el chófer' : '<b style="color:var(--wait)">El chófer aún no ha confirmado las normas de seguridad</b>'}</div>` : ''}
         ${c.status === 'turno' ? `<button data-a="docked" data-id="${c.id}">Camión atracado</button>` : ''}
         <button class="ok" data-a="finish" data-id="${c.id}" data-plate="${esc(c.plate)}" data-dock="${d.id}">Finalizar · liberar muelle</button>`;
     } else if (d.blocked) {

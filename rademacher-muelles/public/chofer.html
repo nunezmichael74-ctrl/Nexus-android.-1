@@ -12,6 +12,15 @@
 <title>Rademacher · Driver</title>
 <link rel="stylesheet" href="/app.css">
 <script src="/i18n.js"></script>
+<style>
+  .safety { background: #fff7d6; color: #422006; border: 3px solid #f59e0b; border-radius: var(--radius); padding: 14px 16px; margin: 12px 0; }
+  dialog.safety { margin: auto; }
+  .safety h3 { margin: 0 0 8px; font-size: 1.15rem; }
+  .safety-list { list-style: none; padding: 0; margin: 0 0 8px; }
+  .safety-list li { display: flex; gap: 10px; align-items: flex-start; font-size: 1.1rem; font-weight: 700; padding: 8px 0; border-top: 1px solid rgba(66, 32, 6, .15); }
+  .safety-list li:first-child { border-top: 0; }
+  .safety-list li span:first-child { font-size: 1.6rem; line-height: 1; }
+</style>
 </head>
 <body>
 <div id="offline" class="offline hidden"></div>
@@ -46,6 +55,15 @@
       <div id="ahead" style="margin-top:8px"></div>
     </div>
     <p id="blocked" class="notice hidden" data-t="blocked"></p>
+    <!-- Normas de seguridad: visibles mientras el camión está atracado -->
+    <div id="safetyCard" class="safety hidden">
+      <h3>⚠️ <span data-t="safetyTitle"></span></h3>
+    <ol class="safety-list">
+      <li><span>🔑</span><span data-t="s_engine"></span></li>
+      <li><span>👷</span><span data-t="s_follow"></span></li>
+      <li><span>🦺</span><span data-t="s_ppe"></span></li>
+    </ol>
+    </div>
     <div class="actions">
       <button id="btnArrived" class="hidden" data-t="btnArrived"></button>
       <button id="btnFinished" class="ok hidden" data-t="btnFinished"></button>
@@ -60,6 +78,15 @@
 <dialog id="confirmDlg">
   <p id="confirmText" style="font-size:1.1rem;font-weight:600"></p>
   <div class="row"><button class="secondary" value="no" id="cNo" data-t="no"></button><button class="ok" id="cYes" data-t="yes"></button></div>
+</dialog>
+<dialog id="safetyDlg" class="safety">
+  <h3 style="margin-top:0">⚠️ <span data-t="safetyTitle"></span></h3>
+  <ol class="safety-list">
+      <li><span>🔑</span><span data-t="s_engine"></span></li>
+      <li><span>👷</span><span data-t="s_follow"></span></li>
+      <li><span>🦺</span><span data-t="s_ppe"></span></li>
+    </ol>
+  <button id="safetyOk" class="ok" style="width:100%;font-size:1.15rem;padding:16px" data-t="ok"></button>
 </dialog>
 <dialog id="msgDlg">
   <h3 data-t="msgTitle" style="margin-top:0"></h3>
@@ -171,9 +198,19 @@ function render(v) {
   $('btnSound').classList.toggle('hidden', on || !active);
   $('notifOk').classList.toggle('hidden', !(on && active));
 
+  // Normas de seguridad al quedar atracado: tarjeta fija + ventana hasta que pulse «Entendido»
+  const docked = v.status === 'en_muelle' && !!v.safetyAt;
+  $('safetyCard').classList.toggle('hidden', !docked);
+  if (docked && !v.safetyAck && !$('safetyDlg').open) {
+    if ($('msgDlg').open) $('msgDlg').close();
+    $('safetyDlg').showModal();
+    if (prev && !prev.safetyAt) alertUser(t('safetyTitle') + ': ' + t('s_engine'));
+  }
+  if (!docked && $('safetyDlg').open) $('safetyDlg').close();
+
   if (prev && prev.status !== 'turno' && v.status === 'turno') alertUser(t('st_turno', { d: v.dock }));
   if (prev && prev.dock !== v.dock) alertUser(t('m_dock'));
-  if (v.message && !v.message.read) {
+  if (v.message && !v.message.read && !$('safetyDlg').open) {
     $('msgText').textContent = t(v.message.key);
     if (!$('msgDlg').open) { $('msgDlg').showModal(); if (prev) alertUser(t(v.message.key)); }
   }
@@ -213,6 +250,10 @@ $('btnArrived').onclick = () => act('arrive');
 $('btnFinished').onclick = () => { $('confirmText').textContent = t('confirmFinish'); $('confirmDlg').showModal(); };
 $('cNo').onclick = () => $('confirmDlg').close();
 $('cYes').onclick = () => { $('confirmDlg').close(); act('finish'); };
+$('safetyOk').onclick = async () => {
+  $('safetyDlg').close();
+  try { const r = await fetch(`/api/driver/${code}/safetyack`, { method: 'POST' }); render(await r.json()); } catch {}
+};
 $('msgOk').onclick = async () => { $('msgDlg').close(); const r = await fetch(`/api/driver/${code}/ack`, { method: 'POST' }); render(await r.json()); };
 
 // ---- tiempo real (SSE) + sondeo de respaldo
