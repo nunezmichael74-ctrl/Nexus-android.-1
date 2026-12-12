@@ -67,8 +67,9 @@
     <div class="actions">
       <button id="btnArrived" class="hidden" data-t="btnArrived"></button>
       <button id="btnFinished" class="ok hidden" data-t="btnFinished"></button>
+      <button id="btnExit" class="hidden" data-t="btnExit"></button>
     </div>
-    <p class="muted" style="text-align:center;margin-top:16px" data-t="keepOpen"></p>
+    <p id="keepOpen" class="muted" style="text-align:center;margin-top:16px" data-t="keepOpen"></p>
     <p id="iosHint" class="notice hidden" data-t="iosHint"></p>
     <button id="btnSound" class="secondary" style="width:100%">🔔 <span data-t="notifOn"></span></button>
     <p id="notifOk" class="muted hidden" style="text-align:center;font-weight:700" data-t="notifActive"></p>
@@ -207,6 +208,10 @@ function render(v) {
   $('blocked').classList.toggle('hidden', !(v.dockBlocked && v.status === 'espera'));
   $('btnArrived').classList.toggle('hidden', v.status !== 'turno');
   $('btnFinished').classList.toggle('hidden', !(v.status === 'turno' || v.status === 'en_muelle'));
+  // Visita terminada o cancelada: botón para salir de la pantalla
+  const closed = v.status === 'finalizado' || v.status === 'cancelado';
+  $('btnExit').classList.toggle('hidden', !closed);
+  $('keepOpen').classList.toggle('hidden', closed);
   document.title = `${t('dock')} ${v.dock} · ${v.plate}`;
   const active = v.status === 'espera' || v.status === 'turno' || v.status === 'en_muelle';
   $('iosHint').classList.toggle('hidden', !(isIOS && !standalone && active));
@@ -263,6 +268,16 @@ async function act(action) {
   const j = await r.json(); render(j.view || j);
 }
 $('btnArrived').onclick = () => act('arrive');
+// Salir: olvida el código de esta visita y vuelve a la pantalla de acceso (lista para la próxima).
+// Dentro de la app Android, además, la manda a segundo plano.
+$('btnExit').onclick = () => {
+  store.set('code', ''); code = ''; last = null;
+  history.replaceState(null, '', '/chofer');
+  $('manifest').href = '/manifest.webmanifest';
+  if (window.RademacherApp && RademacherApp.exit) { try { RademacherApp.exit(); } catch {} }
+  showLogin();
+  $('codeInput').value = '';
+};
 $('btnFinished').onclick = () => { $('confirmText').textContent = t('confirmFinish'); $('confirmDlg').showModal(); };
 $('cNo').onclick = () => $('confirmDlg').close();
 $('cYes').onclick = () => { $('confirmDlg').close(); act('finish'); };
