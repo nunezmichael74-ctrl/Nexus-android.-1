@@ -233,8 +233,10 @@ function muelleView() {
         id: d.id, blocked: d.blocked,
         current: cur ? { id: cur.id, plate: cur.plate, trailer: cur.trailer, op: cur.op, alcohol: cur.alcohol,
           status: cur.status, calledAt: cur.calledAt, dockedAt: cur.dockedAt || null,
-          safetyAt: cur.safetyAt || null, safetyAck: cur.safetyAck || null } : null,
+          safetyAt: cur.safetyAt || null, safetyAck: cur.safetyAck || null,
+          notes: cur.notes || '', notesAt: cur.notesAt || null } : null,
         next: next ? next.plate : null,
+        nextNotes: next && next.notes ? next.notes : '',
         waiting: q.filter((v) => v.status === 'espera').length,
       };
     }),
@@ -451,7 +453,7 @@ async function api(req, res, pathname) {
         id: ++state.seq, code: newCode(), plate,
         trailer: clean(b.trailer, 15).toUpperCase(), driver: clean(b.driver), carrier: clean(b.carrier),
         phone: clean(b.phone, 20), op: b.op === 'carga' ? 'carga' : 'descarga',
-        alcohol: !!b.alcohol, notes: clean(b.notes, 200), lang: clean(b.lang, 5) || null,
+        alcohol: !!b.alcohol, notes: clean(b.notes, 200), notesAt: clean(b.notes, 200) ? now() : null, lang: clean(b.lang, 5) || null,
         dock, status: 'espera', createdAt: now(), queuedAt: now(), message: null,
       };
       state.visits.push(v);
@@ -490,6 +492,9 @@ async function api(req, res, pathname) {
         case 'cancel':
           if (!ACTIVE.includes(v.status)) return send(res, 409, { error: 'closed' });
           v.status = 'cancelado'; v.closedAt = now(); v.closedBy = 'oficina'; break;
+        case 'notes': // observaciones de oficina: se ven al momento en la tablet del muelle
+          if (!ACTIVE.includes(v.status)) return send(res, 409, { error: 'closed' });
+          v.notes = clean(b.notes, 200); v.notesAt = v.notes ? now() : null; break;
         case 'message':
           if (!MESSAGES.includes(b.key)) return send(res, 400, { error: 'bad_message' });
           v.message = { key: b.key, at: now(), read: false }; queuePush(v, b.key); break;
