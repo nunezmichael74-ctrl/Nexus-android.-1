@@ -9,6 +9,7 @@
 #  3. Si no existe configuración, crea una con:
 #       - DOMAIN: dirección gratuita basada en la IP (p. ej. 1-2-3-4.sslip.io) o la indicada en DOMAIN=...
 #       - OFFICE_PIN: PIN aleatorio de 6 cifras (o el indicado en OFFICE_PIN=...)
+#       - MUELLE_PIN: PIN aleatorio de 6 cifras para las tablets de muelle (o MUELLE_PIN=...)
 #  4. Arranca la aplicación con HTTPS automático y muestra la dirección y el PIN.
 # Se puede volver a ejecutar para actualizar: conserva la configuración y los datos.
 set -euo pipefail
@@ -59,6 +60,13 @@ RETENTION_DAYS=7
 DOCKS=14
 EOF
 fi
+# Instalaciones anteriores no tenían PIN de muelle: se añade sin tocar lo demás
+if ! grep -q '^MUELLE_PIN=' "$ENV_FILE"; then
+  if [ -z "${MUELLE_PIN:-}" ]; then
+    MUELLE_PIN="$(shuf -i 100000-999999 -n 1)"
+  fi
+  echo "MUELLE_PIN=$MUELLE_PIN" >> "$ENV_FILE"
+fi
 # shellcheck disable=SC1090
 . "$ENV_FILE"
 
@@ -86,6 +94,7 @@ cat <<EOF
 ============================================================
   Oficina:    https://$DOMAIN/oficina
   PIN:        $OFFICE_PIN   (guárdelo; está en $ENV_FILE)
+  Tablets de muelle: https://$DOMAIN/muelle   PIN de muelle: $MUELLE_PIN
   Pantalla:   https://$DOMAIN/pantalla
   Chóferes:   https://$DOMAIN/chofer
   App Android (dirección del servidor): https://$DOMAIN

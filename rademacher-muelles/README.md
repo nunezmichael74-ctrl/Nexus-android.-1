@@ -25,6 +25,7 @@ Estados: `En espera` → `Llamado (su turno)` → `En muelle` → `Finalizado` (
   - **Android en navegador** (Chrome): el mismo botón activa las notificaciones push sin instalar nada.
   - Las suscripciones push se borran al cerrar la visita y solo se envían a los servicios de Apple, Google, Mozilla y Microsoft.
 - **`/app`**: enlace único para el QR del cartel. En Android descarga el último APK; en iPhone muestra los pasos para instalar la app web (traducidos).
+- **`/muelle`** (tablet de los mozos, con su propio PIN `MUELLE_PIN`): estado de cada muelle con la matrícula, botones grandes «Camión atracado» y «Finalizar · liberar muelle» (con confirmación). Sirve cuando el chófer olvida pulsar «Finalizada»: la app llama al siguiente al momento. Cada tablet puede mostrar solo sus muelles. No ve nombres ni teléfonos ni puede registrar, mover o cancelar camiones.
 - **`/pantalla`**: para una TV en la sala de chóferes; muestra los 14 muelles y rota el idioma cada 8 s.
 
 Idiomas: español, catalán, inglés, francés, alemán, italiano, portugués, neerlandés, polaco, rumano, búlgaro, ruso, ucraniano, checo, lituano y turco (`public/i18n.js`). Son traducciones fijas, no traducción automática en línea: funcionan sin internet externo y no envían datos a terceros. **Conviene que un hablante nativo revise cada idioma** antes de usarlo en producción.
@@ -40,7 +41,7 @@ OFFICE_PIN=un_pin_seguro npm start      # http://localhost:3000
 npm test                                 # pruebas de la API
 ```
 
-Variables: `PORT` (3000), `OFFICE_PIN` (1234 por defecto: **cámbielo**), `DOCKS` (14), `RETENTION_DAYS` (7), `DATA_FILE` (`data/state.json`).
+Variables: `PORT` (3000), `OFFICE_PIN` (1234 por defecto: **cámbielo**), `MUELLE_PIN` (tablets de muelle; sin él, `/muelle` queda desactivado), `DOCKS` (14), `RETENTION_DAYS` (7), `DATA_FILE` (`data/state.json`).
 
 Para producción (HTTPS, dominio, app Android, piloto y copias de seguridad) siga **[DESPLIEGUE.md](DESPLIEGUE.md)**. Incluye `Dockerfile` y `deploy/` (Docker Compose + Caddy con certificado HTTPS automático).
 
