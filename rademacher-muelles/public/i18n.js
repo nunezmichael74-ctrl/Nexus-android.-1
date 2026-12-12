@@ -355,14 +355,26 @@ window.I18N = {
     safetyTitle: "Rampa güvenlik kuralları", s_engine: "Motoru kapatın ve takozları yerleştirin.",
     s_follow: "Depo görevlisinin talimatlarını takip edin.",
     s_ppe: "Rampaya girmek için reflektörlü yelek ve iş güvenliği botu zorunludur." },
+  ar: { _name: "العربية", enterCode: "أدخل الرمز الخاص بك", codeHint: "الرمز المُسلَّم في المكتب (على التذكرة)", go: "متابعة", invalidCode: "الرمز غير موجود. يُرجى السؤال في المكتب.", plate: "رقم اللوحة", dock: "الرصيف", yourDock: "الرصيف المخصص لك", load: "تحميل", unload: "تفريغ", st_espera: "في الانتظار. يُرجى الانتظار في منطقة الوقوف.", st_turno: "حان دورك! توجّه إلى الرصيف {d}", st_en_muelle: "عند الرصيف. التحميل/التفريغ جارٍ.", st_finalizado: "انتهى. شكراً، رحلة آمنة!", st_cancelado: "أُلغي. يُرجى التواصل مع المكتب.", ahead: "الشاحنات قبلك: {n}", current: "على الرصيف الآن: {p}", blocked: "الرصيف مغلق مؤقتاً. انتظر التعليمات.", btnArrived: "أنا عند الرصيف", btnFinished: "انتهى التحميل/التفريغ", confirmFinish: "هل تؤكد أنك انتهيت وأنك تُخلي الرصيف؟", yes: "نعم", no: "لا", msgTitle: "رسالة من المكتب", ok: "حسناً", m_office: "يُرجى الحضور إلى المكتب.", m_docs: "مستنداتك جاهزة. استلمها من المكتب.", m_wait: "هناك تأخير. يُرجى الانتظار.", m_doors: "افتح أبواب المقطورة واستعد للاقتراب من الرصيف.", m_safety: "أوقف المحرك، واسحب فرامل اليد، وضع أسافين العجلات.", m_dock: "تم تغيير رصيفك. تحقق من الرقم الجديد.", offline: "لا يوجد اتصال. جارٍ إعادة المحاولة…", keepOpen: "أبقِ هذه الصفحة مفتوحة: ستُنبّهك عندما يحين دورك.", soundOn: "تفعيل التنبيهات الصوتية", language: "اللغة", notifOn: "تفعيل تنبيهات الدور", notifActive: "التنبيهات مفعّلة ✓", iosHint: "آيفون: اضغط «مشاركة» ⬆ ← «إضافة إلى الشاشة الرئيسية»، ثم افتح التطبيق من الأيقونة لتصلك التنبيهات والشاشة مقفلة.", getApp: "ثبّت تطبيق أدوار الأرصفة", openApp: "فتح التطبيق", downloadApk: "تنزيل تطبيق أندرويد", safetyTitle: "قواعد السلامة عند الرصيف", s_engine: "أوقف المحرك وضع أسافين العجلات.", s_follow: "اتبع تعليمات عامل المستودع.", s_ppe: "ارتداء السترة العاكسة وحذاء السلامة إلزامي لدخول الرصيف." },
+  ary: { _name: "الدارجة المغربية", enterCode: "دخّل الكود ديالك", codeHint: "الكود اللي عطاوك فالمكتب (فالتيكي)", go: "كمّل", invalidCode: "الكود ما كاينش. سوّل فالمكتب.", plate: "الماتريكولا", dock: "الرصيف", yourDock: "الرصيف ديالك", load: "الشحن", unload: "التفريغ", st_espera: "تسنّى. بقا فالباركينغ.", st_turno: "جات النوبة ديالك! سير للرصيف {d}", st_en_muelle: "راك فالرصيف. الشحن/التفريغ خدّام.", st_finalizado: "سالينا. شكراً، طريق السلامة!", st_cancelado: "تلغات. تّاصل بالمكتب.", ahead: "الكاميونات اللي قدّامك: {n}", current: "دابا فالرصيف: {p}", blocked: "الرصيف مسدود مؤقتاً. تسنّى التعليمات.", btnArrived: "أنا فالرصيف", btnFinished: "سالا الشحن/التفريغ", confirmFinish: "واش متأكد بلي سالّيتي وغادي تخوي الرصيف؟", yes: "إيه", no: "لا", msgTitle: "ميساج من المكتب", ok: "فهمت", m_office: "عافاك جي للمكتب.", m_docs: "الوراق ديالك واجدين. شدّهم من المكتب.", m_wait: "كاين شي تعطال. تسنّى عافاك.", m_doors: "حلّ البيبان ديال الريمورك وتوجّد باش تقرّب للرصيف.", m_safety: "طفي الموطور، جبد الفران ديال اليد وحط الكالات.", m_dock: "تبدّل الرصيف ديالك. شوف النمرة الجديدة.", offline: "ما كاينش الكونيكسيون. كنعاودو…", keepOpen: "خلّي هاد الصفحة محلولة: غادي تنبّهك ملي تجي النوبة ديالك.", soundOn: "شعّل التنبيهات بالصوت", language: "اللغة", notifOn: "شعّل التنبيهات ديال النوبة", notifActive: "التنبيهات مشعولين ✓", iosHint: "آيفون: ورك على «مشاركة» ⬆ ← «إضافة إلى الشاشة الرئيسية»، ومن بعد حلّ التطبيق من الإيقونة باش توصلك التنبيهات واخا التيليفون مسدود.", getApp: "نزّل التطبيق ديال النوبات", openApp: "حلّ التطبيق", downloadApk: "نزّل التطبيق ديال أندرويد", safetyTitle: "قواعد السلامة فالرصيف", s_engine: "طفي الموطور وحط الكالات.", s_follow: "بقا مركّز مع التعليمات ديال الخدّام ديال المخزن.", s_ppe: "الجيلي العاكس والصبّاط ديال السلامة واجبين باش تدخل للرصيف." },
+  zh: { _name: "中文（简体）", enterCode: "请输入您的代码", codeHint: "办公室提供的代码（见您的小票）", go: "继续", invalidCode: "未找到该代码。请到办公室咨询。", plate: "车牌号", dock: "月台", yourDock: "您分配到的月台", load: "装货", unload: "卸货", st_espera: "等待中。请在停车区等候。", st_turno: "轮到您了！请前往 {d} 号月台", st_en_muelle: "已到月台。正在装卸货。", st_finalizado: "已完成。谢谢，一路平安！", st_cancelado: "已取消。请联系办公室。", ahead: "您前面的车辆：{n}", current: "当前在月台：{p}", blocked: "该月台暂时关闭。请等待指示。", btnArrived: "我已到月台", btnFinished: "装卸货完成", confirmFinish: "确认已完成并离开月台吗？", yes: "是", no: "否", msgTitle: "办公室消息", ok: "知道了", m_office: "请到办公室来。", m_docs: "您的单据已准备好。请到办公室领取。", m_wait: "有延误。请稍候。", m_doors: "请打开挂车车门，准备靠台。", m_safety: "请关闭发动机，拉上手刹并放置轮挡。", m_dock: "您的月台已更改。请查看新的编号。", offline: "无网络连接。正在重试…", keepOpen: "请保持此页面打开：轮到您时会提醒您。", soundOn: "开启声音提醒", language: "语言", notifOn: "开启排队提醒", notifActive: "提醒已开启 ✓", iosHint: "iPhone：点击“分享”⬆ →“添加到主屏幕”，然后从图标打开应用，即可在锁屏时收到提醒。", getApp: "安装月台排队应用", openApp: "打开应用", downloadApk: "下载安卓应用", safetyTitle: "月台安全规定", s_engine: "请关闭发动机并放置轮挡。", s_follow: "请听从仓库工作人员的指示。", s_ppe: "进入月台必须穿反光背心和安全鞋。" },
 };
 
 window.pickLang = function (stored) {
   const L = window.I18N;
   if (stored && L[stored]) return stored;
   for (const l of navigator.languages || [navigator.language || 'es']) {
-    const k = String(l).toLowerCase().split('-')[0];
+    const full = String(l).toLowerCase();
+    if (full === 'ar-ma' && L.ary) return 'ary';
+    const k = full.split('-')[0];
     if (L[k]) return k;
   }
   return 'en';
+};
+
+// Idiomas que se escriben de derecha a izquierda
+window.RTL_LANGS = ['ar', 'ary'];
+window.applyDir = function (lang) {
+  document.documentElement.lang = lang === 'ary' ? 'ar-MA' : lang;
+  document.documentElement.dir = window.RTL_LANGS.includes(lang) ? 'rtl' : 'ltr';
 };

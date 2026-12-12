@@ -13,12 +13,14 @@
 <script>
 // Pantalla para la sala de chóferes: rota el idioma de los textos cada 8 s.
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const ROT = ['es', 'en', 'de', 'fr', 'pl', 'ro', 'ru', 'pt', 'it', 'ca', 'bg', 'uk', 'cs', 'lt', 'nl', 'tr'];
+const ROT = ['es', 'en', 'de', 'fr', 'pl', 'ro', 'ar', 'ru', 'pt', 'it', 'ary', 'ca', 'bg', 'uk', 'zh', 'cs', 'lt', 'nl', 'tr'];
 let li = 0, data = null;
 const t = (k) => I18N[ROT[li]][k];
 function render() {
   if (!data) return;
   document.getElementById('title').textContent = t('dock');
+  // la cuadrícula de muelles no cambia; solo los textos en árabe se leen de derecha a izquierda
+  document.getElementById('legend').dir = RTL_LANGS.includes(ROT[li]) ? 'rtl' : 'ltr';
   document.getElementById('legend').textContent = `🟠 ➡ ${t('st_turno').replace('{d}', '#')}   ·   🔵 ${t('st_en_muelle')}   ·   ⏳ ${t('st_espera')}`;
   document.getElementById('grid').innerHTML = data.docks.map((d) => {
     const c = d.current;
