@@ -142,7 +142,7 @@ test('al atracar, el chófer recibe las 3 normas de seguridad en su idioma y pue
   await waitFor(1);
   assert.equal(received.length, 1);
   const p = decrypt(dev, received[0].body);
-  assert.equal(p.body, 'Reguli de siguranță la rampă:\n1. Opriți motorul și puneți penele de roată.\n2. Urmați indicațiile lucrătorului din depozit.\n3. Vesta reflectorizantă și bocancii de protecție sunt obligatorii pentru accesul la rampă.');
+  assert.equal(p.body, 'Reguli de siguranță la rampă:\n1. Opriți motorul, trageți frâna de mână și puneți penele de roată.\n2. Urmați indicațiile lucrătorului din depozit.\n3. Vesta reflectorizantă și bocancii de protecție sunt obligatorii pentru accesul la rampă.');
   const acked = (await j(`/api/driver/${v.code}/safetyack`, { method: 'POST' })).body;
   assert.ok(acked.safetyAck);
   const q = (await j('/api/office/state', { auth: true })).body.docks[10].queue[0];

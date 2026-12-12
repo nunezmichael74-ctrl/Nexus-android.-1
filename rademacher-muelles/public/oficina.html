@@ -41,7 +41,7 @@
         </div>
         <div class="row">
           <div><label>Teléfono</label><input name="phone" maxlength="20" inputmode="tel"></div>
-          <div><label>Idioma chófer</label><select name="lang" id="langSel"></select></div>
+          <div><label for="langSel">Idioma chófer</label><span class="langpick office"><svg class="globe" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19"/><path d="M12 2.5c2.6 2.6 4 6 4 9.5s-1.4 6.9-4 9.5c-2.6-2.6-4-6-4-9.5s1.4-6.9 4-9.5z"/></svg><select name="lang" id="langSel"></select></span></div>
         </div>
         <div class="row">
           <div><label>Operación</label>
@@ -150,6 +150,7 @@ function render() {
           ${v.status === 'espera' && i > 1 ? `<button class="small secondary" data-a="up" data-id="${v.id}">▲ Subir</button>` : ''}
           <select data-a="move" data-id="${v.id}">${dockOpts(v.dock)}</select>
           <select data-a="message" data-id="${v.id}"><option value="">✉ Mensaje…</option>${Object.entries(MSG).map(([k2, l]) => `<option value="${k2}">${l}</option>`).join('')}</select>
+          <button class="small secondary" data-a="notes" data-id="${v.id}" title="Observaciones para el muelle">📝</button>
           <button class="small secondary" data-a="ticket" data-id="${v.id}">🎫</button>
           <button class="small danger" data-a="cancel" data-id="${v.id}">✕</button>
         </div>
@@ -173,6 +174,12 @@ $('docks').addEventListener('click', async (e) => {
   if (b.dataset.dock) { await call(`/api/office/docks/${b.dataset.dock}`, { blocked: b.dataset.block === 'true' }); return load(); }
   const id = Number(b.dataset.id), a = b.dataset.a;
   if (a === 'ticket') return showTicket(findVisit(id));
+  if (a === 'notes') {
+    const v = findVisit(id);
+    const txt = prompt(`Observaciones para el muelle · ${v.plate}\n(se verán al momento en la tablet; vacío = borrar)`, v.notes || '');
+    if (txt === null) return;
+    await call(`/api/office/visits/${id}`, { action: 'notes', notes: txt.slice(0, 200) }); return load();
+  }
   if (a === 'cancel' && !confirm('¿Cancelar esta visita?')) return;
   if (a === 'finish' && !confirm('¿Marcar como finalizado y liberar el muelle?')) return;
   await call(`/api/office/visits/${id}`, { action: a }); load();

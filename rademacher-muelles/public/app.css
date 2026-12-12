@@ -32,6 +32,12 @@ label { display: block; font-size: .85rem; color: var(--muted); margin: 10px 0 4
 .hidden { display: none !important; }
 select.lang { width: auto; padding: 6px 8px; background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.3); }
 select.lang option { color: #111; }
+/* Globo terráqueo junto a los selectores de idioma */
+.langpick { display: inline-flex; align-items: center; gap: 6px; color: #fff; cursor: pointer; }
+.langpick .globe { flex: none; }
+.langpick.office { display: flex; width: 100%; color: var(--brand); }
+.langpick.office select { flex: 1; }
+@media (prefers-color-scheme: dark) { .langpick.office { color: var(--ink); } }
 
 /* ---- Chófer ---- */
 .driver { max-width: 520px; margin: 0 auto; }

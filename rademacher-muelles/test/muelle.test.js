@@ -80,3 +80,25 @@ test('si la oficina marca «En muelle», también se envían las normas', async 
   const d = (await j(`/api/driver/${v.code}`)).body;
   assert.equal(d.status, 'en_muelle'); assert.ok(d.safetyAt);
 });
+
+test('la tablet muestra las observaciones de la oficina y sus cambios', async () => {
+  const a = (await j('/api/office/visits', { method: 'POST', tok: office, body: { plate: 'OB1', dock: 13, notes: 'Palets de vino: revisar precintos' } })).body;
+  const b = (await j('/api/office/visits', { method: 'POST', tok: office, body: { plate: 'OB2', dock: 13, notes: 'Trae devolución de envases' } })).body;
+  let d = (await j('/api/muelle/state', { tok: muelle })).body.docks[12];
+  assert.equal(d.current.notes, 'Palets de vino: revisar precintos'); assert.ok(d.current.notesAt);
+  assert.equal(d.nextNotes, 'Trae devolución de envases');
+  // la oficina cambia la observación después del registro
+  assert.equal((await j(`/api/office/visits/${a.id}`, { method: 'POST', tok: office, body: { action: 'notes', notes: 'Muelle 13: usar transpaleta eléctrica' } })).status, 200);
+  d = (await j('/api/muelle/state', { tok: muelle })).body.docks[12];
+  assert.equal(d.current.notes, 'Muelle 13: usar transpaleta eléctrica');
+  // borrar
+  await j(`/api/office/visits/${a.id}`, { method: 'POST', tok: office, body: { action: 'notes', notes: '' } });
+  d = (await j('/api/muelle/state', { tok: muelle })).body.docks[12];
+  assert.equal(d.current.notes, ''); assert.equal(d.current.notesAt, null);
+  // el mozo no puede escribir observaciones; con la visita cerrada la oficina tampoco
+  assert.equal((await j(`/api/muelle/visits/${a.id}`, { method: 'POST', tok: muelle, body: { action: 'notes', notes: 'x' } })).status, 400);
+  await j(`/api/muelle/visits/${a.id}`, { method: 'POST', tok: muelle, body: { action: 'finish' } });
+  assert.equal((await j(`/api/office/visits/${a.id}`, { method: 'POST', tok: office, body: { action: 'notes', notes: 'tarde' } })).status, 409);
+  assert.equal((await j('/api/muelle/state', { tok: muelle })).body.docks[12].current.notes, 'Trae devolución de envases');
+  await j(`/api/office/visits/${b.id}`, { method: 'POST', tok: office, body: { action: 'cancel' } });
+});

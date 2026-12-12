@@ -19,6 +19,9 @@
   .tcard .since { color: var(--muted); font-size: .95rem; }
   .tcard button { width: 100%; font-size: 1.15rem; padding: 16px; }
   .tcard .next { color: var(--muted); font-size: .95rem; border-top: 1px solid var(--line); padding-top: 8px; }
+  .notes { background: #fff7d6; color: #422006; border: 2px solid #f59e0b; border-radius: 10px; padding: 10px 12px; font-size: 1.05rem; font-weight: 600; white-space: pre-wrap; word-break: break-word; }
+  .notes .tag { display: block; font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+  .notes.fresh { animation: pulse 1.2s 6; }
   .big-plate { font-size: 2.4rem; font-weight: 800; text-align: center; letter-spacing: .05em; margin: 8px 0; }
 </style>
 </head>
@@ -91,7 +94,7 @@ async function call(url, body) {
 }
 async function load() {
   if (!token) return showLogin();
-  try { data = await call('/api/muelle/state'); $('offline').classList.add('hidden'); render(); }
+  try { const first = !data; data = await call('/api/muelle/state'); data.firstLoadDone = !first; $('offline').classList.add('hidden'); render(); }
   catch (e) { if (e.message !== '401') $('offline').classList.remove('hidden'); }
 }
 
@@ -109,6 +112,14 @@ function renderZone() {
   }
 }
 
+// Una observación nueva o cambiada parpadea una sola vez en esta tablet
+const seenNotes = new Map();
+function isNewNote(c) {
+  const isNew = seenNotes.has(c.id) ? seenNotes.get(c.id) !== c.notesAt : !!data.firstLoadDone;
+  seenNotes.set(c.id, c.notesAt);
+  return isNew;
+}
+
 function render() {
   if (!data) return;
   renderZone();
@@ -123,6 +134,7 @@ function render() {
       body = `<div><span class="pill ${c.status}" style="${c.status === 'turno' ? 'background:var(--wait)' : ''}">${c.status === 'turno' ? 'Llamado, llegando' : 'Atracado'}</span></div>
         <div class="plate">${esc(c.plate)}${c.trailer ? ' <span class="since">/ ' + esc(c.trailer) + '</span>' : ''}</div>
         <div class="since">${op}${c.alcohol ? ' · 🍷 IIEE' : ''}<br>${since}</div>
+        ${c.notes ? `<div class="notes${isNewNote(c) ? ' fresh' : ''}"><span class="tag">📝 Observaciones de oficina · ${hhmm(c.notesAt)}</span>${esc(c.notes)}</div>` : ''}
         ${c.status === 'en_muelle' && c.safetyAt ? `<div class="since">🦺 ${c.safetyAck ? 'Normas de seguridad leídas por el chófer' : '<b style="color:var(--wait)">El chófer aún no ha confirmado las normas de seguridad</b>'}</div>` : ''}
         ${c.status === 'turno' ? `<button data-a="docked" data-id="${c.id}">Camión atracado</button>` : ''}
         <button class="ok" data-a="finish" data-id="${c.id}" data-plate="${esc(c.plate)}" data-dock="${d.id}">Finalizar · liberar muelle</button>`;
@@ -132,7 +144,7 @@ function render() {
       body = '<div class="plate" style="color:var(--turn)">✅ Libre</div>';
     }
     return `<div class="tcard ${cls}"><div class="head"><span class="num">${d.id}</span><span class="since">Muelle</span></div>${body}
-      <div class="next">${d.waiting ? `Siguiente: <b>${esc(d.next)}</b> · ${d.waiting} en cola` : 'Sin camiones en cola'}</div></div>`;
+      <div class="next">${d.waiting ? `Siguiente: <b>${esc(d.next)}</b> · ${d.waiting} en cola` : 'Sin camiones en cola'}${d.nextNotes ? `<br>📝 ${esc(d.nextNotes)}` : ''}</div></div>`;
   }).join('');
 }
 
