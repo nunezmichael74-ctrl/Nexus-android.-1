@@ -8,9 +8,9 @@ name: APK Android
 # Los cambios que solo tocan la app Rademacher no relanzan esta compilación.
 on:
   push:
-    paths-ignore: ['rademacher-android/**', 'rademacher-muelles/**', '.github/workflows/rademacher-android.yml']
+    paths-ignore: ['rademacher-android/**', 'rademacher-muelles/**', 'chatbot-logistica/**', '.github/workflows/rademacher-android.yml']
   pull_request:
-    paths-ignore: ['rademacher-android/**', 'rademacher-muelles/**', '.github/workflows/rademacher-android.yml']
+    paths-ignore: ['rademacher-android/**', 'rademacher-muelles/**', 'chatbot-logistica/**', '.github/workflows/rademacher-android.yml']
   workflow_dispatch:
 
 permissions:
