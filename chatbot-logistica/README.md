@@ -22,6 +22,12 @@ claves de API**: todo está en tres archivos que se abren en el navegador del m�
 
 ## Cómo usarlo
 
+**En la app Nexus:** pestaña **Asistente**. El APK incluye `index.html`, `bot.js` y `knowledge.js`
+(tarea `copyChatbotAssets` de `app/build.gradle.kts`): al cambiar un tema aquí, la siguiente
+compilación de la app ya lo lleva.
+
+**En el navegador:**
+
 1. Descarga la carpeta `chatbot-logistica` (en GitHub: **Code → Download ZIP**).
 2. Abre `index.html` con el navegador. En Android: gestor de archivos → `index.html` → abrir con Chrome.
 

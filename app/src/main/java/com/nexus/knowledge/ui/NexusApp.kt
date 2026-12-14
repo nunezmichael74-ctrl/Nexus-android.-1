@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Face
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -23,6 +24,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.nexus.knowledge.ui.chat.ChatScreen
 import com.nexus.knowledge.ui.detail.NoteDetailScreen
 import com.nexus.knowledge.ui.edit.NoteEditScreen
 import com.nexus.knowledge.ui.notes.NotesScreen
@@ -30,6 +32,7 @@ import com.nexus.knowledge.ui.review.ReviewScreen
 
 private const val ROUTE_NOTES = "notes"
 private const val ROUTE_REVIEW = "review"
+private const val ROUTE_CHAT = "chat"
 
 private fun NavHostController.openNote(id: Long) = navigate("note/$id")
 
@@ -47,7 +50,7 @@ fun NexusApp(viewModel: NexusViewModel = viewModel()) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route
-    val showBottomBar = route == ROUTE_NOTES || route == ROUTE_REVIEW
+    val showBottomBar = route == ROUTE_NOTES || route == ROUTE_REVIEW || route == ROUTE_CHAT
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -65,6 +68,12 @@ fun NexusApp(viewModel: NexusViewModel = viewModel()) {
                         onClick = { navController.switchTab(ROUTE_REVIEW) },
                         icon = { Icon(Icons.Filled.CheckCircle, contentDescription = null) },
                         label = { Text("Repaso") },
+                    )
+                    NavigationBarItem(
+                        selected = route == ROUTE_CHAT,
+                        onClick = { navController.switchTab(ROUTE_CHAT) },
+                        icon = { Icon(Icons.Filled.Face, contentDescription = null) },
+                        label = { Text("Asistente") },
                     )
                 }
             }
@@ -89,6 +98,9 @@ fun NexusApp(viewModel: NexusViewModel = viewModel()) {
                     viewModel = viewModel,
                     onOpenNote = { navController.openNote(it) },
                 )
+            }
+            composable(ROUTE_CHAT) {
+                ChatScreen()
             }
             composable(
                 route = "note/{id}",

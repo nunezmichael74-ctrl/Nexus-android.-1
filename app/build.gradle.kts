@@ -53,7 +53,18 @@ android {
     buildFeatures {
         compose = true
     }
+    // Pestaña «Asistente»: el chatbot web de /chatbot-logistica se empaqueta como asset.
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/chatbotAssets"))
 }
+
+// Copia solo los archivos que usa la página (no las pruebas ni el README) a assets/chatbot/.
+val copyChatbotAssets by tasks.registering(Copy::class) {
+    from(rootProject.file("chatbot-logistica")) {
+        include("index.html", "bot.js", "knowledge.js")
+    }
+    into(layout.buildDirectory.dir("generated/chatbotAssets/chatbot"))
+}
+tasks.named("preBuild") { dependsOn(copyChatbotAssets) }
 
 dependencies {
     implementation(libs.androidx.core.ktx)

@@ -19,6 +19,9 @@ de repaso, con un paquete inicial de almacén, stock, KPIs, transporte y normati
   del curso 2026-27 (B/L, FCL/LCL, W/M, CIM, peso tasable, TARIC, Intrastat, stock de seguridad
   con nivel de servicio, sistemas ciberfísicos, cotización…). Se añaden una sola vez, también
   en móviles con la app ya instalada, sin duplicar títulos.
+- **Asistente**: chatbot de logística sin conexión (46 temas y calculadoras de peso tasable, EOQ,
+  punto de pedido, OTIF y plazo CIM). Es la página de [`chatbot-logistica/`](chatbot-logistica/),
+  que se copia dentro del APK al compilar y se muestra en un WebView con el tema de la app.
 - Todo se guarda en el móvil (Room / SQLite), sin conexión ni cuentas.
 
 ## Instalar en el móvil (sin instalar nada en el ordenador)

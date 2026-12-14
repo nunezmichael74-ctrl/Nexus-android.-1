@@ -7,13 +7,18 @@
 <meta name="claude:search" content="Chatbot sin conexión para estudiar logística y operaciones de almacén. Se escriben preguntas sobre picking, stock, KPIs, Incoterms o normativa de transporte y responde con fichas breves, con botones de temas relacionados. Incluye calculadoras guiadas de peso tasable, lote económico, punto de pedido y OTIF. Aspecto de chat de mensajería con cabecera petróleo y acentos amarillo de señalización.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Semi+Condensed:wght@700&display=swap" rel="stylesheet">
+<script>
+  // La app Nexus abre la página con ?theme=dark|light para seguir su propio tema.
+  try { const t = new URLSearchParams(location.search).get("theme"); if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
 <style>
-:root{color-scheme:light dark;
-  --bg:light-dark(#ffffff,#0d1b1f);--ink:light-dark(#14212a,#e8eef0);
-  --band:light-dark(#0f4c5c,#0a3540);--bandInk:#ffffff;
-  --bot:light-dark(#eef3f4,#16292f);--user:light-dark(#0f4c5c,#1f6b7e);
-  --accent:#f2c200;--muted:light-dark(#4f6470,#9db2ba);--line:light-dark(#d5e0e3,#24404a)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* Colores sin light-dark() para que funcione también en WebViews de Android antiguos. */
+:root{color-scheme:light;--bg:#ffffff;--ink:#14212a;--band:#0f4c5c;--bandInk:#ffffff;--bot:#eef3f4;--user:#0f4c5c;
+  --accent:#f2c200;--muted:#4f6470;--line:#d5e0e3;--strong:#0f4c5c}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0d1b1f;--ink:#e8eef0;--band:#0a3540;
+  --bot:#16292f;--user:#1f6b7e;--muted:#9db2ba;--line:#24404a;--strong:#7fd0e0}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0d1b1f;--ink:#e8eef0;--band:#0a3540;
+  --bot:#16292f;--user:#1f6b7e;--muted:#9db2ba;--line:#24404a;--strong:#7fd0e0}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;display:flex;flex-direction:column;overflow-x:clip}
@@ -27,7 +32,7 @@ header button{margin-left:auto;background:transparent;color:inherit;border:1px s
 .bot{background:var(--bot);align-self:flex-start;border-bottom-left-radius:4px}
 .user{background:var(--user);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
 .msg strong{font-weight:600}
-.bot strong{color:light-dark(#0f4c5c,#7fd0e0)}
+.bot strong{color:var(--strong)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;align-self:flex-start;max-width:min(640px,100%)}
 .chips button{background:var(--bg);color:var(--ink);border:2px solid var(--accent);border-radius:999px;min-height:44px;padding:0 14px;font:inherit;font-size:15px;cursor:pointer}
 .chips button:hover{background:var(--accent);color:#14212a}
