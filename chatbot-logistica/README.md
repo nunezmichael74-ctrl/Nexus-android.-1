@@ -5,12 +5,17 @@ claves de API**: todo está en tres archivos que se abren en el navegador del m�
 
 ## Qué hace
 
-- **Responde preguntas** sobre 29 temas: tiempos de conducción, tacógrafo, LOTT/ROTT, CMR, ADR,
+- **Responde preguntas** sobre 46 temas: tiempos de conducción, tacógrafo, LOTT/ROTT, CMR, ADR,
   Incoterms 2020, DUA, cabotaje, SGA, recepción, ubicación, picking, packing, palés, FIFO/FEFO/LIFO,
   ABC, inventario, stock de seguridad, EOQ, rotación, OTIF, KPIs, cross-docking, cadena de frío…
+- **Apuntes de la FP (curso 2026-27):** B/L, W/M, demurrage, términos FIO, tarifas aéreas, expedidor
+  conocido, organismos aéreos, carta CIM, servicios ferroviarios, Juntas Arbitrales, TARIC, Intrastat,
+  despacho aduanero, documentos de comercio internacional, sistemas ciberfísicos y cotización a la
+  Seguridad Social. Son los mismos resúmenes que la app Nexus (`StudySeedData.kt`).
 - **Entiende preguntas naturales**: no distingue mayúsculas ni tildes y tolera erratas
   («pikcing» → picking).
-- **Calculadoras guiadas**: escribe `calcular` y elige peso tasable, EOQ, punto de pedido u OTIF.
+- **Calculadoras guiadas**: escribe `calcular` y elige peso tasable, EOQ, punto de pedido, OTIF o plazo
+  de entrega CIM (ferrocarril).
   El bot pide los datos uno a uno; `cancelar` sale del cálculo.
 - **Temas relacionados** como botones después de cada respuesta; `temas` lista todo lo que sabe.
 - Guarda la conversación en el navegador (botón «Borrar chat» para empezar de cero).

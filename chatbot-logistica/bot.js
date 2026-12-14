@@ -140,6 +140,27 @@
           "Cuando el stock baje de esa cifra, lanza el pedido.";
       }
     },
+    "plazo-cim": {
+      nombre: "plazo de entrega CIM",
+      disparadores: ["calcular plazo cim", "calcula plazo cim", "calcular cim", "calcular plazo ferrocarril"],
+      pasos: [
+        { campo: "tipo", pregunta: "¿Vagón completo o carga fraccionada?", opciones: ["Vagón completo", "Carga fraccionada"],
+          leer: t => { const n = normalize(t);
+            if (/vagon|completo/.test(n)) return "vagon";
+            if (/fraccion|grupaje/.test(n)) return "fraccionada";
+            return null; },
+          error: "Responde vagón completo o carga fraccionada." },
+        { campo: "km", pregunta: "Distancia en **km**:", positivo: true }
+      ],
+      calcular(v) {
+        const base = v.tipo === "vagon" ? 12 : 24;
+        const tramo = v.tipo === "vagon" ? 400 : 200;
+        const tramos = Math.ceil(v.km / tramo);
+        const horas = base + tramos * 24;
+        return `Plazo CIM (art. 16, sin pacto): ${base} h + ${tramos} × 24 h (${tramos} tramo${tramos === 1 ? "" : "s"} de ${tramo} km o fracción) = **${horas} h**` +
+          ` (${fmt(horas / 24, 1)} días).`;
+      }
+    },
     "otif": {
       nombre: "OTIF",
       disparadores: ["calcular otif", "calcula otif", "calculadora otif"],
@@ -232,7 +253,7 @@
 
     function topicsText() {
       return "Puedo explicarte estos temas:\n" + knowledge.map(e => "• " + e.titulo).join("\n") +
-        "\n\nY calcular: peso tasable, EOQ, punto de pedido y OTIF (escribe «calcular …»).";
+        "\n\nY calcular: peso tasable, EOQ, punto de pedido, OTIF y plazo CIM (escribe «calcular …»).";
     }
 
     function reply(input) {
@@ -247,7 +268,7 @@
         if (calc.disparadores.some(d => n.includes(d))) return startFlow(calc);
       }
       if (/\bcalcul/.test(n)) {
-        return { text: "¿Qué quieres calcular?", suggestions: ["Calcular peso tasable", "Calcular EOQ", "Calcular punto de pedido", "Calcular OTIF"] };
+        return { text: "¿Qué quieres calcular?", suggestions: ["Calcular peso tasable", "Calcular EOQ", "Calcular punto de pedido", "Calcular OTIF", "Calcular plazo CIM"] };
       }
 
       const results = score(text);

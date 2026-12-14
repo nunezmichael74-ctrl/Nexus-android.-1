@@ -85,3 +85,38 @@ test("calculadoras de punto de pedido y OTIF, y cancelar", () => {
   assert.match(bot.reply("cancelar").text, /cancelado/);
   assert.strictEqual(bot.inFlow, false);
 });
+
+test("temas de los apuntes de la FP", () => {
+  const bot = createBot(KNOWLEDGE);
+  const casos = {
+    "¿qué funciones tiene el B/L?": "bl",
+    "diferencia entre demurrage y detention": "demurrage",
+    "cómo se factura en W/M": "unidad-wm",
+    "qué significa FIOS": "granel-fio",
+    "qué es un expedidor conocido": "expedidor-conocido",
+    "plazo de reclamación del convenio de Montreal": "organismos-aereos",
+    "responsabilidad en la carta de porte CIM": "carta-porte-cim",
+    "qué es el piggyback": "tren-mercancias",
+    "cuándo puedo ir a la junta arbitral": "juntas-arbitrales",
+    "cuántos dígitos tiene el TARIC": "taric",
+    "plazo de Intrastat": "intrastat",
+    "qué pasa si sale canal rojo": "despacho-aduanero",
+    "para qué sirve el packing list": "documentos-ci",
+    "capas de un sistema ciberfísico": "cps",
+    "base de contingencias comunes": "bases-cotizacion",
+    "cuánto cotiza un trabajador por desempleo": "cotizacion-2026",
+    "stock de seguridad con nivel de servicio del 95 %": "stock-seguridad",
+    "recargo BAF": "contenedores",
+    "tarifa aérea mínima": "tarifas-aereas"
+  };
+  for (const [q, id] of Object.entries(casos)) assert.strictEqual(topicOf(bot, q), id, q);
+});
+
+test("calculadora de plazo CIM", () => {
+  const bot = createBot(KNOWLEDGE);
+  assert.deepStrictEqual(bot.reply("calcular plazo CIM").suggestions, ["Vagón completo", "Carga fraccionada"]);
+  bot.reply("vagón completo");
+  assert.match(bot.reply("650").text, /\*\*60 h\*\*/);   // 12 + 2 × 24
+  bot.reply("calcular plazo CIM"); bot.reply("fraccionada");
+  assert.match(bot.reply("450").text, /\*\*96 h\*\*/);   // 24 + 3 × 24
+});

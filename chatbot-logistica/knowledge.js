@@ -60,7 +60,7 @@
         "• Se emite en **3 originales**: remitente, el que acompaña a la mercancía (destinatario) y el porteador.\n" +
         "• Responsabilidad del porteador limitada a **8,33 DEG por kg** de peso bruto que falte o se dañe.\n" +
         "• En la recepción, si hay daños o faltas, se anotan **reservas** en la casilla correspondiente antes de firmar.",
-      ver: ["recepcion", "carta-porte", "incoterms"]
+      ver: ["recepcion", "carta-porte-cim", "carta-porte", "juntas-arbitrales"]
     },
     {
       id: "carta-porte",
@@ -71,7 +71,7 @@
         "identifica cargador, transportista, destinatario, origen, destino, mercancía y peso.\n" +
         "El contrato se rige por la **Ley 15/2009** del contrato de transporte terrestre: " +
         "responsabilidad limitada a **1/3 del IPREM/día por kg** de mercancía perdida o dañada.",
-      ver: ["cmr", "lott-rott"]
+      ver: ["cmr", "carta-porte-cim", "juntas-arbitrales"]
     },
     {
       id: "adr",
@@ -97,17 +97,17 @@
         "• Mínimo para el vendedor: **EXW**. Máximo: **DDP** (incluye aranceles).\n" +
         "• **CIP** exige seguro de cobertura amplia (cláusulas ICC A); **CIF**, mínima (ICC C).\n" +
         "No regulan la propiedad ni el pago: solo entrega, riesgos y costes.",
-      ver: ["dua", "contenedores"]
+      ver: ["documentos-ci", "dua", "demurrage"]
     },
     {
       id: "dua",
       titulo: "DUA y aduanas",
-      claves: ["dua", "aduana", "aduanas", "despacho aduanero", "documento unico administrativo", "taric", "arancel"],
+      claves: ["dua", "documento unico administrativo", "declaracion aduanera"],
       respuesta:
         "**DUA:** Documento Único Administrativo, la declaración aduanera de importación, exportación o tránsito con países terceros (no UE).\n" +
         "• La mercancía se clasifica con el código **TARIC** para saber el arancel y las medidas aplicables.\n" +
         "• Entre países de la UE no hay aduana: se declara en estadística **Intrastat** si se superan los umbrales.",
-      ver: ["incoterms"]
+      ver: ["taric", "despacho-aduanero", "intrastat"]
     },
     {
       id: "cabotaje",
@@ -225,13 +225,20 @@
     {
       id: "stock-seguridad",
       titulo: "Stock de seguridad y punto de pedido",
-      claves: ["stock de seguridad", "stock seguridad", "punto de pedido", "punto de reorden", "rotura de stock", "plazo de entrega"],
+      claves: ["stock de seguridad", "stock seguridad", "punto de pedido", "punto de reorden", "rotura de stock", "plazo de entrega",
+        "nivel de servicio", "factor z", "desviacion tipica"],
       respuesta:
-        "• **Stock de seguridad (SS):** colchón para cubrir variaciones de demanda o plazo. Con nivel de servicio: " +
-        "SS = Z × σ × √plazo (Z = 1,65 para un 95 %).\n" +
-        "• **Punto de pedido** = demanda diaria × plazo de entrega (días) + SS.\n" +
+        "**Stock de seguridad (SS):** colchón contra la variación de la demanda (σd) o del plazo del proveedor (σL), según el **nivel de servicio** (factor z).\n" +
+        "• Demanda variable, plazo fijo: **SS = z · σd · √L**\n" +
+        "• Demanda fija, plazo variable: **SS = z · d · σL**\n" +
+        "• Ambas variables: **SS = z · √(L · σd² + d² · σL²)**\n" +
+        "• **Punto de pedido = d · L + SS**\n" +
+        "Factor z: 90 % → 1,28 · 95 % → 1,65 · 97,5 % → 1,96 · 98 % → 2,05 · 99 % → 2,33.\n" +
+        "Ideas clave: el SS crece con √L, no en proporción al plazo; pasar del 95 % al 99 % lo sube un 41 % (diferencia el servicio con el **ABC**); " +
+        "el pedido se lanza con la **posición de inventario** (físico + pendiente de recibir − reservas).\n" +
+        "Ejemplo: d = 40, σd = 8, L = 9 días, 95 % → SS = 1,65 · 8 · 3 ≈ 40; PP = 360 + 40 = 400.\n" +
         "Escribe **«calcular punto de pedido»** y te lo calculo paso a paso.",
-      ver: ["eoq", "rotacion"]
+      ver: ["eoq", "abc", "rotacion"]
     },
     {
       id: "eoq",
@@ -257,7 +264,7 @@
     {
       id: "otif",
       titulo: "OTIF",
-      claves: ["otif", "on time in full", "nivel de servicio", "entregas a tiempo"],
+      claves: ["otif", "on time in full", "entregas a tiempo", "pedidos a tiempo"],
       respuesta:
         "**OTIF (On Time In Full)** = pedidos entregados **a tiempo y completos** / pedidos totales × 100.\n" +
         "Un pedido que llega a tiempo pero incompleto **no cuenta**. Es uno de los KPI de servicio más exigentes.\n" +
@@ -322,13 +329,18 @@
     {
       id: "contenedores",
       titulo: "Contenedores, FCL y LCL",
-      claves: ["contenedor", "contenedores", "teu", "feu", "fcl", "lcl", "grupaje maritimo", "20 pies", "40 pies"],
+      claves: ["contenedor", "contenedores", "teu", "feu", "fcl", "lcl", "fcl y lcl", "grupaje maritimo", "20 pies", "40 pies",
+        "baf", "caf", "thc", "vgm", "solas", "recargos maritimos"],
       respuesta:
         "• **20' (1 TEU)** y **40' (2 TEU / 1 FEU)**; también 40' High Cube (más alto).\n" +
         "• **FCL:** contenedor completo para un cargador.\n" +
         "• **LCL:** grupaje, varios cargadores comparten contenedor; se cobra por **W/M** (1 t o 1 m³, lo que sea mayor).\n" +
+        "• **Cómo decidir:** calcula el volumen de equilibrio (gastos fijos LCL + coste por W/M × X = coste FCL); cerca del equilibrio suele compensar el FCL. " +
+        "Compara también gastos en destino (DTHC, desconsolidación, demurrage).\n" +
+        "• **Recargos:** BAF (combustible), CAF (divisa), THC (terminal), PSS (temporada alta) y EU ETS (emisiones, desde 2024).\n" +
+        "• **SOLAS** exige la masa bruta verificada (**VGM**) del contenedor antes de embarcar.\n" +
         "Documento típico: **B/L** (conocimiento de embarque).",
-      ver: ["peso-tasable", "incoterms"]
+      ver: ["unidad-wm", "bl", "demurrage"]
     },
     {
       id: "peso-tasable",
@@ -340,8 +352,242 @@
         "• **Aéreo:** 1 m³ = 167 kg (1:6000).\n" +
         "• **Carretera (grupaje):** 1 m³ = 333 kg (puede variar según transportista).\n" +
         "• **Marítimo LCL:** 1 m³ = 1000 kg (W/M).\n" +
+        "Ejemplo aéreo: caja de 0,5 m³ y 60 kg → 0,5 × 167 = 83,5 kg tasables.\n" +
+        "Recargos aéreos sobre el peso tasable: **FSC** (combustible) e **IRC** (seguridad); el ad valorem va por valor.\n" +
         "Escribe **«calcular peso tasable»** y te lo calculo.",
-      ver: ["contenedores"]
+      ver: ["tarifas-aereas", "unidad-wm"]
+    },
+    // ---------- Apuntes de la FP (curso 2026-27) ----------
+    {
+      id: "bl",
+      titulo: "Conocimiento de embarque (B/L)",
+      claves: ["conocimiento de embarque", "b/l", "bl", "bill of lading", "master b/l", "house b/l", "sea waybill", "shipped on board"],
+      respuesta:
+        "Documento que emite la naviera (o su agente) al recibir o cargar la mercancía. Central en el marítimo de línea regular.\n" +
+        "**Tres funciones:** recibo de la mercancía, prueba del contrato de transporte y **título representativo** " +
+        "(quien tiene el original la retira). Esto lo diferencia del CMR y de la carta CIM.\n" +
+        "**Tipos:**\n" +
+        "• Por destinatario: nominativo, **a la orden** (endosable, el habitual con crédito documentario) o al portador.\n" +
+        "• Por momento: **shipped on board** (el que piden los bancos) o received for shipment.\n" +
+        "• Por estado: limpio o con reservas (claused); con reservas el banco suele rechazarlo.\n" +
+        "• Por emisor: **Master B/L** (naviera) y **House B/L** (transitario o NVOCC en grupaje).\n" +
+        "• **Sea Waybill:** no es título; agiliza la entrega.\n" +
+        "Marco: Ley 14/2014 de Navegación Marítima y Reglas de La Haya-Visby.\n" +
+        "En almacén: en grupaje, la orden de recepción del SGA lleva el número del House B/L. Con daños: fotos de precinto y estiba, " +
+        "cuarentena, reservas concretas y aviso escrito (daño no aparente: **3 días**).",
+      ver: ["contenedores", "documentos-ci", "demurrage"]
+    },
+    {
+      id: "unidad-wm",
+      titulo: "Unidad W/M",
+      claves: ["w/m", "wm", "weight or measurement", "tonelada flete", "flete lcl", "unidad de flete"],
+      respuesta:
+        "**Weight or Measurement:** unidad de facturación del flete marítimo LCL. Equivalencia 1 t = 1 m³; se cobra por la mayor.\n" +
+        "• **W/M facturable = máximo (peso en t ; volumen en m³)**\n" +
+        "• Flete LCL = W/M × tarifa + recargos por W/M + gastos fijos.\n" +
+        "Ejemplos: 2.400 kg y 6,5 m³ → 6,5 W/M (voluminosa). 7.800 kg y 6,5 m³ → 7,8 W/M (densa).\n" +
+        "Mide el **palé montado** (con la madera), no la caja: el CFS medirá el bulto real.",
+      ver: ["contenedores", "peso-tasable"]
+    },
+    {
+      id: "demurrage",
+      titulo: "Demurrage y detention",
+      claves: ["demurrage", "detention", "sobreestadia", "free time", "dias libres contenedor"],
+      respuesta:
+        "Penalizaciones de la naviera por retener el contenedor más allá de los días libres (**free time**).\n" +
+        "• **Demurrage (sobreestadía):** el contenedor sigue en la terminal portuaria.\n" +
+        "• **Detention:** ya salió de la terminal y no se ha devuelto vacío a tiempo.\n" +
+        "**Quién paga:** depende de quién contrata el flete principal según el Incoterm (con FOB, los costes en destino son del comprador, salvo causa imputable a otro).\n" +
+        "**Qué hacer:** revisar free time y tarifas por tramos, recalcular la factura día a día, identificar la causa y repercutirla. " +
+        "Prevenir con checklist documental, levante aduanero anticipado y ventana de descarga reservada.",
+      ver: ["contenedores", "incoterms", "despacho-aduanero"]
+    },
+    {
+      id: "granel-fio",
+      titulo: "Términos de carga a granel (FIO)",
+      claves: ["fio", "fios", "fiost", "free in", "free out", "liner terms", "granel", "trimado", "fletamento"],
+      respuesta:
+        "Indican quién paga carga, descarga y estiba en el marítimo a granel.\n" +
+        "• **Liner terms:** la naviera carga, descarga, estiba y desestiba.\n" +
+        "• **FI (Free In):** carga el cliente; descarga la naviera.\n" +
+        "• **FO (Free Out):** carga la naviera; descarga el cliente.\n" +
+        "• **FIO:** carga y descarga a cargo del cliente.\n" +
+        "• **FIOS:** FIO + estiba del cliente. **FIOST:** FIOS + trimado (nivelar el granel).\n" +
+        "Truco: «free» = libre de gastos **para la naviera**; esa operación la paga el cliente.",
+      ver: ["contenedores", "incoterms"]
+    },
+    {
+      id: "tarifas-aereas",
+      titulo: "Tarifas aéreas de carga",
+      claves: ["tarifa aerea", "tarifas aereas", "flete aereo", "carga aerea", "awb", "handling", "uld", "tarifa minima"],
+      respuesta:
+        "Tarifa aérea = flete entre aeropuertos + **handling** en origen y destino.\n" +
+        "**Carga general:** mínima (cubre los gastos de despacho), normal (< 45 kg) y por cantidad (> 45 kg, más barata por kg).\n" +
+        "**Preferenciales:** específica (la más baja, para fomentar un tráfico), por **ULD** (peso pivote y overpivot), gubernamental y clasificada.\n" +
+        "**Especializadas:** chárter, express y puerta a puerta.\n" +
+        "**Gastos locales:** pre-transporte al aeropuerto, handling en terminal, emisión del **AWB**, aduanas y tasa de seguridad " +
+        "(más baja si la carga es conocida).\n" +
+        "Mercancía peligrosa: recargo sobre el flete (25 % en los apuntes).",
+      ver: ["peso-tasable", "expedidor-conocido", "organismos-aereos"]
+    },
+    {
+      id: "expedidor-conocido",
+      titulo: "Expedidor conocido",
+      claves: ["expedidor conocido", "carga conocida", "carga desconocida", "300/2008", "seguridad carga aerea", "agente acreditado"],
+      respuesta:
+        "Figura de seguridad de la carga aérea (**Reglamento (CE) 300/2008**): solo se embarca mercancía con controles de seguridad.\n" +
+        "• **Carga conocida:** la seguridad se garantiza en la cadena desde el expedidor.\n" +
+        "• **Carga desconocida:** se inspecciona en el aeropuerto (más tiempo y coste).\n" +
+        "Requisitos: seguridad física de las instalaciones, control del personal y documental, y protección de la carga hasta la entrega. Lo valida un **agente acreditado**.\n" +
+        "Ventajas: sin inspección en aeropuerto, menos tasas y salida más rápida.",
+      ver: ["tarifas-aereas", "organismos-aereos"]
+    },
+    {
+      id: "organismos-aereos",
+      titulo: "Organismos del transporte aéreo",
+      claves: ["aesa", "enaire", "aena", "senasa", "oaci", "easa", "eurocontrol", "iata", "organismos aereos", "convenio de montreal", "reclamacion aerea"],
+      respuesta:
+        "**España:** AESA (supervisa y sanciona), ENAIRE (navegación y espacio aéreo), AENA (aeropuertos), SENASA (asistencia técnica).\n" +
+        "**Internacionales:** OACI (ONU, Convenio de Chicago 1944), EASA (seguridad aérea europea), EUROCONTROL (red de tráfico europea), " +
+        "IATA (aerolíneas; un agente IATA puede emitir el AWB).\n" +
+        "**Reclamaciones de carga (Convenio de Montreal, 1999):** daño no aparente **14 días**, retraso **21 días**, acción judicial **2 años**.",
+      ver: ["tarifas-aereas", "expedidor-conocido"]
+    },
+    {
+      id: "carta-porte-cim",
+      titulo: "Carta de porte CIM (ferrocarril)",
+      claves: ["cim", "carta de porte cim", "cotif", "otif ferrocarril", "e-cim", "smgs", "ferrocarril internacional", "plazo de entrega cim"],
+      respuesta:
+        "Contrato de transporte internacional por ferrocarril: **Reglas CIM** (apéndice B del **COTIF**, gestionado por la OTIF).\n" +
+        "• Se aplica con toma a cargo y entrega en dos Estados del COTIF. Un tren interior va por la Ley 15/2009.\n" +
+        "• Prueba el contrato; puede ser electrónica (e-CIM). **No es título valor** (no se endosa como el B/L).\n" +
+        "• Responsabilidad: hasta **17 DEG/kg** (más del doble que el CMR). Retraso: hasta 4 veces el precio del transporte.\n" +
+        "**Plazo de entrega sin pacto (art. 16):**\n" +
+        "• Vagón completo: 12 h + 24 h por cada 400 km o fracción.\n" +
+        "• Carga fraccionada: 24 h + 24 h por cada 200 km o fracción.\n" +
+        "Ejemplo: 650 km en vagón completo = 12 + 2 × 24 = **60 h**. Escribe **«calcular plazo CIM»**.\n" +
+        "Recepción con precinto distinto o faltas: no firmar conforme, fotos, acta de constatación y reservas concretas.",
+      ver: ["tren-mercancias", "cmr", "juntas-arbitrales"]
+    },
+    {
+      id: "tren-mercancias",
+      titulo: "Servicios de tren de mercancías",
+      claves: ["tren completo", "vagon completo", "carga fraccionada", "ferroutage", "piggyback", "canguro", "ro-ro", "lo-lo",
+        "ancho de via", "transporte combinado", "tren de mercancias", "ferrocarril"],
+      respuesta:
+        "**Según la mercancía:** tren completo (el cliente decide origen, destino y horario), vagón completo (en trenes regulares) y carga fraccionada (grupaje).\n" +
+        "**Explotación:** régimen regular (horarios fijos) o facultativo (pactado, tipo chárter).\n" +
+        "**Combinado carretera–ferrocarril:** ferroutage (camión entero) y piggyback o canguro (solo el semirremolque).\n" +
+        "**Ferrocarril–mar:** RO-RO (rodante) y LO-LO (con grúa).\n" +
+        "**Ancho de vía:** ibérico 1.668 mm y estándar 1.435 mm; el cambio condiciona las rutas hacia Francia.",
+      ver: ["carta-porte-cim"]
+    },
+    {
+      id: "juntas-arbitrales",
+      titulo: "Juntas Arbitrales de Transporte",
+      claves: ["junta arbitral", "juntas arbitrales", "arbitraje transporte", "reclamacion transporte", "conflicto transporte"],
+      respuesta:
+        "Órganos autonómicos que resuelven conflictos del contrato de transporte terrestre: rápido, gratuito y sin abogado ni procurador.\n" +
+        "• **Hasta 15.000 €:** se presume la sumisión a la Junta, salvo exclusión expresa antes de iniciar el transporte.\n" +
+        "• **Más de 15.000 €:** solo si ambas partes lo pactan.\n" +
+        "• Cubren también multimodales con al menos un tramo terrestre.",
+      ver: ["cmr", "carta-porte", "carta-porte-cim"]
+    },
+    {
+      id: "taric",
+      titulo: "Código TARIC",
+      claves: ["taric", "codigo taric", "arancel", "aranceles", "sistema armonizado", "nomenclatura combinada", "clasificacion arancelaria"],
+      respuesta:
+        "Código de clasificación arancelaria en la UE, por capas:\n" +
+        "• **6 dígitos:** Sistema Armonizado (mundial).\n" +
+        "• **8 dígitos:** Nomenclatura Combinada (UE); es el que se usa en Intrastat.\n" +
+        "• **10 dígitos:** TARIC, con las medidas comunitarias (aranceles, cuotas, antidumping).\n" +
+        "Determina aranceles y requisitos de importación y se declara en el DUA.",
+      ver: ["dua", "intrastat", "despacho-aduanero"]
+    },
+    {
+      id: "intrastat",
+      titulo: "Intrastat",
+      claves: ["intrastat", "intracomunitario", "comercio intracomunitario", "vies", "estadistica intercambios"],
+      respuesta:
+        "Declaración **estadística** de intercambios de mercancías entre Estados de la UE (sustituye al DUA a efectos estadísticos).\n" +
+        "• Declaran quienes superan el umbral anual de introducciones o expediciones (en los apuntes, **400.000 €**; comprueba el vigente en la AEAT).\n" +
+        "• Plazo: hasta el **día 12** del mes siguiente.\n" +
+        "• Tipos: normal, sin operaciones, rectificativa y anulativa.\n" +
+        "Ojo: Canarias no va en Intrastat con el resto de la UE; Ceuta y Melilla están fuera del territorio aduanero. " +
+        "Para operar con la UE hay que estar en el censo **VIES**.",
+      ver: ["taric", "dua"]
+    },
+    {
+      id: "despacho-aduanero",
+      titulo: "Despacho aduanero y canales",
+      claves: ["despacho aduanero", "despacho de aduanas", "aduana", "aduanas", "canal verde", "canal rojo", "canal naranja", "canal amarillo",
+        "valor en aduana", "codigo aduanero", "cau", "cuaderno ata", "levante"],
+      respuesta:
+        "Trámites para asignar a la mercancía un régimen (exportación, importación, tránsito). Marco: **Código Aduanero de la Unión** (CAU, desde 2016).\n" +
+        "**Canales tras presentar el DUA:**\n" +
+        "• **Verde:** levante automático.\n• **Naranja:** revisión documental.\n" +
+        "• **Amarillo:** falta un control fitosanitario o veterinario.\n• **Rojo:** inspección física.\n" +
+        "**Valor en aduana:** valor de transacción + transporte y seguro hasta la entrada en la UE. Es la base de aranceles e IVA de importación.\n" +
+        "Regímenes útiles: exportación/importación temporal y **cuaderno ATA** para muestras y ferias (no vale para alimentos).",
+      ver: ["dua", "taric", "documentos-ci"]
+    },
+    {
+      id: "documentos-ci",
+      titulo: "Documentos del comercio internacional",
+      claves: ["documentos comercio internacional", "factura comercial", "factura proforma", "packing list", "certificado de origen",
+        "eur.1", "atr", "fbl", "cuaderno tir", "tir", "documentacion exportacion"],
+      respuesta:
+        "**Comerciales:** factura proforma (oferta, sin validez fiscal), **factura comercial** (imprescindible en aduana), **packing list** " +
+        "(bultos, pesos y medidas) y **certificado de origen** (Cámara de Comercio; preferencias con EUR.1, ATR con Turquía).\n" +
+        "**Transporte:** marítimo B/L · aéreo AWB · carretera CMR · ferrocarril CIM · multimodal **FBL** (transitario FIATA). " +
+        "**Cuaderno TIR:** tránsito por carretera con precinto aduanero sin controles intermedios.\n" +
+        "**Aduaneros:** DUA y controles (SOIVRE, fitosanitarios, CITES) según la mercancía.\n" +
+        "Quién gestiona cada uno lo marca el **Incoterm** pactado.",
+      ver: ["incoterms", "bl", "despacho-aduanero"]
+    },
+    {
+      id: "cps",
+      titulo: "Sistema ciberfísico (CPS)",
+      claves: ["sistema ciberfisico", "ciberfisico", "cps", "industria 4.0", "iot", "internet de las cosas", "sensores", "capas ciberfisico", "capa de percepcion",
+        "capa de transmision", "capa de aplicacion", "mqtt", "opc ua", "scada", "digitalizacion"],
+      respuesta:
+        "Une el mundo físico (máquinas, sensores, actuadores) con el digital (software que procesa datos y decide). " +
+        "Puede analizar datos, detectar anomalías, autoconfigurarse y optimizarse.\n" +
+        "**Capas:**\n" +
+        "1. **Percepción:** sensores (temperatura, humedad, presión, posición, luz).\n" +
+        "2. **Transmisión:** red cableada o inalámbrica (Wi-Fi, Bluetooth, Zigbee, LTE, 5G); protocolos MQTT, CoAP, OPC UA, HTTP; " +
+        "seguridad, latencia, ancho de banda y confiabilidad.\n" +
+        "3. **Aplicación:** procesa (algoritmos, IA), guarda históricos y ordena a los actuadores; interfaces como paneles, apps o SCADA.\n" +
+        "Ejemplo de almacén: un sensor detecta calor en la cámara de frío, el sistema activa la refrigeración y lanza una alerta en el SGA.",
+      ver: ["sga", "cadena-frio"]
+    },
+    {
+      id: "bases-cotizacion",
+      titulo: "Bases de cotización (CC y CP)",
+      claves: ["base de cotizacion", "bases de cotizacion", "contingencias comunes", "contingencias profesionales", "prorrata pagas", "nomina"],
+      respuesta:
+        "Remuneración mensual sobre la que se aplican los tipos (art. 147 LGSS): salario y pluses + **prorrata de las pagas extra**.\n" +
+        "• **Base CC (contingencias comunes):** sin horas extra. Cotizan CC y MEI.\n" +
+        "• **Base CP (contingencias profesionales):** CC + horas extra. Cotizan desempleo, formación profesional, FOGASA y AT/EP.\n" +
+        "Excluidas: dietas y locomoción dentro de los límites, indemnizaciones y prestaciones de la Seguridad Social.\n" +
+        "Ejemplo: salario 1.400 € + pluses 200 € + 2 pagas de 1.400 € → base CC = 1.600 + 233,33 = **1.833,33 €**. Con 75 € de horas extra, base CP = **1.908,33 €**.",
+      ver: ["cotizacion-2026"]
+    },
+    {
+      id: "cotizacion-2026",
+      titulo: "Cotización del trabajador 2026",
+      claves: ["cotizacion", "cotizacion trabajador", "tipos de cotizacion", "seguridad social", "mei", "desempleo", "horas extra", "retencion nomina"],
+      respuesta:
+        "Tipos a cargo del trabajador en el Régimen General en 2026, según tus apuntes (verifícalos en seg-social.es):\n" +
+        "• Contingencias comunes: **4,70 %** (base CC).\n" +
+        "• MEI: **0,15 %** (base CC; empresa 0,75 %).\n" +
+        "• Desempleo: **1,55 %** indefinido o **1,60 %** temporal (base CP).\n" +
+        "• Formación profesional: **0,10 %** (base CP).\n" +
+        "• Horas extra: 4,70 % (2 % si son de fuerza mayor) sobre su importe.\n" +
+        "Regla rápida: un indefinido aporta **6,50 %** de su base. Las horas extra deben figurar como tales (límite 80 h/año, art. 35 ET). " +
+        "Si la base no incluye pluses y prorrata: informe de bases de la TGSS, reclamación a RR. HH. y, si no se corrige, Inspección de Trabajo.",
+      ver: ["bases-cotizacion"]
     }
   ];
 
