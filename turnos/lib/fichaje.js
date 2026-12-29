@@ -95,21 +95,22 @@ function panelHoy(estado, registro, publicada, ahora = Date.now()) {
 
 /**
  * Horas de un mes para nómina. Las extra se calculan por semana natural: lo trabajado por encima
- * del contrato, asignado al día en que se supera (así las semanas partidas entre dos meses cuadran).
+ * del contrato (menos un día por festivo) y todo lo trabajado en festivo, asignado al día en que se supera (así las semanas partidas entre dos meses cuadran).
  */
 function nomina(estado, registro, mes, publicada) {
-  const r = { ...M.REGLAS, ...estado.reglas };
+  const r = { ...M.REGLAS, ...estado.reglas }, festivos = new Set(estado.festivos || []);
   const filas = estado.empleados.map((e) => {
-    const f = { empleado: e, plan: 0, real: 0, ordinarias: 0, extra: 0, complementarias: 0, noche: 0, jornadas: 0, vacaciones: 0, bajas: 0, permisos: 0, faltas: 0, incidencias: [] };
+    const f = { empleado: e, plan: 0, real: 0, ordinarias: 0, extra: 0, complementarias: 0, festivo: 0, noche: 0, jornadas: 0, vacaciones: 0, bajas: 0, permisos: 0, faltas: 0, incidencias: [] };
     const porSemana = {};
     const ses = [...registro.sesiones.values()].filter((s) => s.emp === e.id).sort((a, b) => a.entrada - b.entrada);
     for (const s of ses) {
       const fecha = fechaLocal(s.entrada), enMes = fecha.startsWith(mes);
       if (!s.salida) { if (enMes) f.incidencias.push(`${fecha}: falta la salida`); continue; }
-      const m = minTrabajados(s, r), l = M.lunesDe(fecha), antes = porSemana[l] || 0, c = e.horasSemana * 60;
-      porSemana[l] = antes + m;
+      const m = minTrabajados(s, r), l = M.lunesDe(fecha), antes = porSemana[l] || 0, c = M.umbral(festivos, e, M.numDia(l)), enFestivo = festivos.has(fecha);
+      if (!enFestivo) porSemana[l] = antes + m; // lo trabajado en festivo es todo extra y no gasta horas de contrato
       if (!enMes) continue;
-      const exceso = Math.max(0, antes + m - c) - Math.max(0, antes - c);
+      const exceso = enFestivo ? m : Math.max(0, antes + m - c) - Math.max(0, antes - c);
+      if (enFestivo) f.festivo += m;
       f.real += m; f.ordinarias += m - exceso; f.jornadas++; f.noche += minNocturnos(s, r);
       if (e.horasSemana < r.jornadaCompleta) f.complementarias += exceso; else f.extra += exceso;
     }
@@ -131,8 +132,8 @@ const csv = (filas) => '\ufeff' + filas.map((f) => f.map((v) => (typeof v === 'n
 const h2 = (m) => Math.round(m / 60 * 100) / 100;
 
 function csvNomina(estado, registro, mes, publicada) {
-  return csv([['Mes', 'Código', 'Empleado', 'Contrato h/sem', 'Jornadas', 'Horas planificadas', 'Horas trabajadas', 'Horas ordinarias', 'Horas extra', 'Horas complementarias', 'Horas nocturnas', 'Días vacaciones', 'Días baja', 'Días permiso', 'Días falta', 'Incidencias'],
-    ...nomina(estado, registro, mes, publicada).map((f) => [mes, f.empleado.numero || f.empleado.id, f.empleado.nombre, f.empleado.horasSemana, f.jornadas, h2(f.plan), h2(f.real), h2(f.ordinarias), h2(f.extra), h2(f.complementarias), h2(f.noche), f.vacaciones, f.bajas, f.permisos, f.faltas, f.incidencias.join(' | ')])]);
+  return csv([['Mes', 'Código', 'Empleado', 'Contrato h/sem', 'Jornadas', 'Horas planificadas', 'Horas trabajadas', 'Horas ordinarias', 'Horas extra', 'Horas complementarias', 'De ellas en festivo', 'Horas nocturnas', 'Días vacaciones', 'Días baja', 'Días permiso', 'Días falta', 'Incidencias'],
+    ...nomina(estado, registro, mes, publicada).map((f) => [mes, f.empleado.numero || f.empleado.id, f.empleado.nombre, f.empleado.horasSemana, f.jornadas, h2(f.plan), h2(f.real), h2(f.ordinarias), h2(f.extra), h2(f.complementarias), h2(f.festivo), h2(f.noche), f.vacaciones, f.bajas, f.permisos, f.faltas, f.incidencias.join(' | ')])]);
 }
 function csvRegistro(estado, registro, mes) {
   const r = { ...M.REGLAS, ...estado.reglas }, nom = new Map(estado.empleados.map((e) => [e.id, e.nombre]));

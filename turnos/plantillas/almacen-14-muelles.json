@@ -37,5 +37,5 @@
     { "puestoId": "refuerzo", "tipoId": "M7", "minimo": [2, 2, 2, 2, 2, 0, 0] },
     { "puestoId": "refuerzo", "tipoId": "T12", "minimo": [1, 1, 1, 1, 1, 0, 0] }
   ],
-  "festivos": ["2027-01-01"]
+  "festivos": ["2027-01-01", "2027-01-06"]
 }

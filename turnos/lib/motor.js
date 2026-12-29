@@ -93,6 +93,19 @@ function objetivo(ctx, e, lunes) {
   return e.horasSemana * 60 * (5 - Math.min(5, d)) / 5;
 }
 
+/** Minutos ordinarios de la semana antes de contar extras: cada festivo entre semana resta un día de contrato. */
+function umbral(festivos, e, lunes) {
+  let n = 0;
+  for (let i = 0; i < 5; i++) if (festivos.has(fechaDe(lunes + i))) n++;
+  return e.horasSemana * 60 * (5 - n) / 5;
+}
+/** Extras de una semana: todo lo trabajado en festivo más lo que pasa del umbral el resto de días. */
+function extras(ctx, e, lunes, turnos) {
+  let festivo = 0, resto = 0;
+  for (const t of turnos) { const m = info(t, ctx.r).min; if (ctx.festivos.has(t.fecha)) festivo += m; else resto += m; }
+  return { festivo, resto, total: festivo + Math.max(0, resto - umbral(ctx.festivos, e, lunes)) };
+}
+
 // ------------------------------------------------------------------ reglas
 /** Motivos que no dependen del resto de turnos de la persona. */
 function impedimentosFijos(ctx, e, t) {
@@ -128,7 +141,6 @@ function revisar(ctx, e, turnos, foco, rapido) {
   for (const { t, x } of cerca) {
     if (!mirar(x.lunes)) continue;
     if (!rapido) for (const m of impedimentosFijos(ctx, e, t)) add('bloqueo', m.code, t.id, `${m.texto}, ${etiqueta(t)}`, [t.id]);
-    if (!rapido && ctx.festivos.has(t.fecha)) add('aviso', 'festivo', t.id, `Trabaja en festivo, ${etiqueta(t)}`, [t.id]);
     const dur = x.fin - x.ini, pausa = t.pausa || 0;
     if (!rapido && ((dur > 360 && pausa < r.pausaMin) || (e.menor && dur > 270 && pausa < 30)))
       add('aviso', 'pausa', t.id, `Turno sin pausa suficiente (${e.menor ? 'menores: 30 min si pasa de 4 h 30' : `${r.pausaMin} min si pasa de 6 h`}, art. 34.4 ET), ${etiqueta(t)}`, [t.id]);
@@ -163,11 +175,11 @@ function revisar(ctx, e, turnos, foco, rapido) {
       add('bloqueo', 'jornada', d, `${horas(m)} en un día, ${etiqueta(its[0].t)} (máximo ${horas(maxDia)}${e.menor ? ', menor de 18' : ''})`, its.map((i) => i.t.id));
   }
 
-  const contrato = e.horasSemana * 60, parcial = e.horasSemana < r.jornadaCompleta;
+  const parcial = e.horasSemana < r.jornadaCompleta;
   let hayExtra = false;
   for (const [l, its] of porSemana) {
     if (!mirar(l)) continue;
-    const ids = its.map((i) => i.t.id), m = its.reduce((s, i) => s + i.x.min, 0), exceso = m - contrato;
+    const ids = its.map((i) => i.t.id), m = its.reduce((s, i) => s + i.x.min, 0), ex = extras(ctx, e, l, its.map((i) => i.t)), exceso = ex.total;
     const sem = `semana del ${Number(fechaDe(l).slice(8))}/${fechaDe(l).slice(5, 7)}`;
     if (exceso > 0) {
       const tope = (e.complementarias || 0) * 60;
@@ -177,7 +189,7 @@ function revisar(ctx, e, turnos, foco, rapido) {
       else if (!parcial && its.some((i) => i.x.esNoche)) add('bloqueo', 'horas', l, `${horas(exceso)} extra en una semana con noches: el trabajo nocturno no admite horas extra (art. 36.1 ET)`, ids, { semana: true });
       else {
         hayExtra = hayExtra || !parcial;
-        add('aviso', 'extra', l, `${horas(exceso)} ${parcial ? 'complementarias' : 'extra'} en la ${sem}`, ids, { semana: true });
+        add('aviso', 'extra', l, `${horas(exceso)} ${parcial ? 'complementarias' : 'extra'} en la ${sem}${ex.festivo ? `, ${horas(ex.festivo)} de ellas en festivo` : ''}`, ids, { semana: true, soloFestivo: ex.festivo === exceso });
       }
     }
     // Descanso semanal: hueco seguido suficiente. Si cruza el domingo, cuenta para la semana donde cae su mitad.
@@ -203,9 +215,9 @@ function revisar(ctx, e, turnos, foco, rapido) {
     const anios = new Set(cerca.filter((i) => mirar(i.x.lunes)).map((i) => i.t.fecha.slice(0, 4)));
     for (const a of anios) {
       const sem = new Map(); let total = 0;
-      for (const { t, x } of L) if (t.fecha.startsWith(a)) { sem.set(x.lunes, (sem.get(x.lunes) || 0) + x.min); total += x.min; }
+      for (const { t, x } of L) if (t.fecha.startsWith(a)) { if (!sem.has(x.lunes)) sem.set(x.lunes, []); sem.get(x.lunes).push(t); total += x.min; }
       let extra = 0;
-      for (const m of sem.values()) extra += Math.max(0, m - contrato);
+      for (const [k, ts] of sem) extra += extras(ctx, e, k, ts).total;
       if (!parcial && extra > r.maxExtraAnual * 60) add('bloqueo', 'extraAnual', a, `${horas(extra)} extra planificadas en ${a} (máximo ${r.maxExtraAnual} h, art. 35.2 ET)`, cerca.filter((i) => mirar(i.x.lunes)).map((i) => i.t.id), { semana: true });
       const tope = r.horasAnuales * 60 * Math.min(1, e.horasSemana / r.jornadaCompleta);
       if (!rapido && total > tope) add('aviso', 'anual', a, `${horas(total)} planificadas en ${a}: supera su cómputo anual de ${horas(Math.round(tope))}`, [], { semana: true });
@@ -226,8 +238,7 @@ function alAsignar(ctx, e, nuevos, quita = [], base = ctx.porEmpleado.get(e.id) 
 }
 const bloqueos = (vs) => vs.filter((v) => v.nivel === 'bloqueo');
 
-const minSemana = (ctx, empId, lunes, sin) => (ctx.porEmpleado.get(empId) || [])
-  .reduce((s, t) => { const x = info(t, ctx.r); return s + (x.lunes === lunes && t.id !== sin ? x.min : 0); }, 0);
+const deSemana = (ctx, empId, lunes, sin) => (ctx.porEmpleado.get(empId) || []).filter((t) => t.id !== sin && info(t, ctx.r).lunes === lunes);
 
 /** ¿Es el puesto (y el turno, si lo tiene fijado) en que trabaja normalmente? */
 const habitual = (e, t) => !!e.puestoHabitual && e.puestoHabitual === t.puestoId && (!e.tipoHabitual || e.tipoHabitual === t.tipoId);
@@ -240,12 +251,12 @@ function candidatos(ctx, turno, excluir = []) {
     if (e.id === turno.empleadoId || excluir.includes(e.id)) continue;
     const b = bloqueos(alAsignar(ctx, e, [turno]));
     if (b.length) { descartados.push({ empleadoId: e.id, motivo: b[0].texto, code: b[0].code }); continue; }
-    const hechas = minSemana(ctx, e.id, x.lunes, turno.id), motivos = [];
-    const falta = objetivo(ctx, e, x.lunes) - hechas;
-    const extra = Math.max(0, hechas + x.min - e.horasSemana * 60) - Math.max(0, hechas - e.horasSemana * 60);
+    const suyos = deSemana(ctx, e.id, x.lunes, turno.id), antesEx = extras(ctx, e, x.lunes, suyos), motivos = [];
+    const falta = objetivo(ctx, e, x.lunes) - antesEx.resto;
+    const extra = extras(ctx, e, x.lunes, [...suyos, turno]).total - antesEx.total, festivo = ctx.festivos.has(turno.fecha);
     let puntos = 100;
-    puntos += Math.min(16, Math.max(0, falta) / 60) * 2 - (extra / 60) * 8;
-    if (extra) motivos.push(`${horas(extra)} ${e.horasSemana < ctx.r.jornadaCompleta ? 'complementarias' : 'extra'}`);
+    puntos += (festivo ? 0 : Math.min(16, Math.max(0, falta) / 60) * 2) - (extra / 60) * 8;
+    if (extra) motivos.push(`${horas(extra)} ${e.horasSemana < ctx.r.jornadaCompleta ? 'complementarias' : 'extra'}${festivo ? ' en festivo' : ''}`);
     else motivos.push(falta > 0 ? `Faltan ${horas(falta)} para completar contrato` : 'Sin horas extra');
     let antes = Infinity, despues = Infinity;
     for (const t of ctx.porEmpleado.get(e.id) || []) {
@@ -302,7 +313,8 @@ function faltantes(ctx, lunes, existentes, desde) {
 function generar(ctx, lunes, fijos, { desde, semilla = 7, iteraciones = 45000, maxMs = 2500 } = {}) {
   const t0 = Date.now(), rnd = azar(semilla), r = ctx.r, l = numDia(lunes), foco = focoDe(l);
   const idsFijos = new Set(fijos.map((t) => t.id));
-  const libres = fijos.filter((t) => !t.empleadoId && (!desde || t.fecha >= desde));
+  // Las horas extra son voluntarias: los turnos en festivo los asigna u ofrece el responsable, no el generador
+  const libres = fijos.filter((t) => !t.empleadoId && !ctx.festivos.has(t.fecha) && (!desde || t.fecha >= desde));
   const huecos = [...libres.map((t) => ({ ...t })), ...faltantes(ctx, lunes, fijos, desde).map((t, i) => ({ ...t, id: `n${i}` }))];
   // Turnos inamovibles de cada persona: otras semanas + fijos de esta
   const suyos = new Map(ctx.empleados.map((e) => [e.id, (ctx.porEmpleado.get(e.id) || []).filter((t) => info(t, r).lunes !== l || idsFijos.has(t.id))]));
@@ -312,6 +324,7 @@ function generar(ctx, lunes, fijos, { desde, semilla = 7, iteraciones = 45000, m
   const titulares = huecos.map((h, i) => new Set(pueden[i].filter((id) => habitual(emp.get(id), h))));
   const fijoSemana = new Map(ctx.empleados.map((e) => [e.id, suyos.get(e.id).filter((t) => info(t, r).lunes === l)]));
   const metas = new Map(ctx.empleados.map((e) => [e.id, objetivo(ctx, e, l)]));
+  const umbrales = new Map(ctx.empleados.map((e) => [e.id, umbral(ctx.festivos, e, l) / 60]));
   const asig = new Map(ctx.empleados.map((e) => [e.id, []])); // empleado -> índices de hueco
   const quien = huecos.map(() => null), dias = huecos.map((h) => numDia(h.fecha)), ids = ctx.empleados.map((e) => e.id);
   const basePrevia = new Map(ctx.empleados.map((e) => [e.id, new Set(revisar(ctx, e, suyos.get(e.id), foco, true).map((v) => v.key))]));
@@ -324,8 +337,8 @@ function generar(ctx, lunes, fijos, { desde, semilla = 7, iteraciones = 45000, m
   const coste = (id) => {
     const e = emp.get(id), ts = [...fijoSemana.get(id), ...asig.get(id).map((i) => huecos[i])];
     let m = 0, noches = 0, finde = 0; const porDia = {};
-    for (const t of ts) { const x = info(t, r); m += x.min; if (x.esNoche) noches++; if (diaSemana(x.dia) > 4) finde++; porDia[diaSemana(x.dia)] = t; }
-    const h = m / 60, extra = Math.max(0, h - e.horasSemana), falta = Math.max(0, metas.get(id) / 60 - h);
+    for (const t of ts) { const x = info(t, r); if (!ctx.festivos.has(t.fecha)) m += x.min; if (x.esNoche) noches++; if (diaSemana(x.dia) > 4) finde++; porDia[diaSemana(x.dia)] = t; }
+    const h = m / 60, extra = Math.max(0, h - umbrales.get(id)), falta = Math.max(0, metas.get(id) / 60 - h);
     let ajenos = 0;
     for (const i of asig.get(id)) if (titulares[i].size && !titulares[i].has(id)) ajenos++;
     let cambios = 0, sueltos = 0;
@@ -427,7 +440,7 @@ function conflictos(ctx, lunes, { desde, soluciones = true } = {}) {
     const suyos = ctx.porEmpleado.get(e.id) || [];
     for (const v of revisar(ctx, e, suyos, [l])) {
       const c = { ...v, id: v.key, solucion: null };
-      if (soluciones && v.code !== 'pausa' && v.code !== 'nocturno' && v.code !== 'anual' && v.code !== 'festivo') {
+      if (soluciones && v.code !== 'pausa' && v.code !== 'nocturno' && v.code !== 'anual' && !v.soloFestivo) {
         let suelto = null;
         for (const id of [...v.turnos].reverse()) {
           const t = porId.get(id);
@@ -446,7 +459,7 @@ function conflictos(ctx, lunes, { desde, soluciones = true } = {}) {
   const huecos = [...semana.filter((t) => !t.empleadoId), ...faltantes(ctx, lunes, semana).map((t, i) => ({ ...t, id: `falta${i}`, virtual: true }))]
     .filter((t) => !desde || t.fecha >= desde).sort((a, b) => info(a, ctx.r).ini - info(b, ctx.r).ini);
   for (const t of huecos) {
-    const c = { id: `hueco:${t.id}`, key: `hueco:${t.id}`, nivel: 'hueco', code: 'cobertura', turnos: t.virtual ? [] : [t.id],
+    const c = { id: `hueco:${t.id}`, key: `hueco:${t.id}`, nivel: 'hueco', code: 'cobertura', festivo: ctx.festivos.has(t.fecha), turnos: t.virtual ? [] : [t.id],
       texto: `Falta ${ctx.puestos.get(t.puestoId)?.nombre || 'una persona'}, ${etiqueta(t)}`, solucion: null,
       hueco: t.virtual ? { ...t, id: undefined, virtual: undefined } : null };
     if (soluciones) {
@@ -466,7 +479,7 @@ function resumen(ctx, lunes) {
   const faltan = semana.filter((t) => !t.empleadoId).length + faltantes(ctx, lunes, semana).length;
   let min = 0, extra = 0, coste = 0; const personas = {};
   for (const e of ctx.empleados) {
-    const m = minSemana(ctx, e.id, l), x = Math.max(0, m - e.horasSemana * 60), c = e.costeHora || 0;
+    const ex = extras(ctx, e, l, deSemana(ctx, e.id, l)), m = ex.festivo + ex.resto, x = ex.total, c = e.costeHora || 0;
     const esExtra = e.horasSemana >= ctx.r.jornadaCompleta; // las complementarias se pagan como ordinarias
     personas[e.id] = { min: m, objetivo: objetivo(ctx, e, l), extra: x };
     min += m; extra += x; coste += (m / 60) * c + (esExtra ? (x / 60) * c * (ctx.r.recargoExtra - 1) : 0);
@@ -476,4 +489,4 @@ function resumen(ctx, lunes) {
 }
 
 module.exports = { REGLAS, DIAS, numDia, fechaDe, diaSemana, lunesDe, sumaDias, aMin, horas, etiqueta, info, contexto, ausente, objetivo,
-  impedimentosFijos, revisar, alAsignar, bloqueos, candidatos, resumenDescartes, generar, faltantes, conflictos, resumen, minSemana };
+  impedimentosFijos, revisar, alAsignar, bloqueos, candidatos, resumenDescartes, generar, faltantes, conflictos, resumen, umbral };

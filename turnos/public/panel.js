@@ -76,13 +76,13 @@ const PINTA = {
     const sinAsignar = S.turnos.filter((t) => !t.empleadoId).sort((a, b) => abs(a)[0] - abs(b)[0]), carriles = [];
     const libres = sinAsignar.map((t) => { const [a, b] = abs(t); let f = carriles.findIndex((x) => x <= a); if (f < 0) f = carriles.push(0) - 1; carriles[f] = b; return barra(t, conf, f); }).join('');
     const columnas = (e) => dias.map((d, i) => {
-      const aus = S.festivos.includes(d) || e && S.ausencias.some((a) => a.empleadoId === e.id && a.estado === 'aprobada' && a.desde <= d && d <= a.hasta), st = `left:${pc(i * 1440)};width:${pc(1440)}`;
-      return aus ? `<span class="dia fuera" style="${st}" title="${S.festivos.includes(d) ? 'Festivo' : 'No trabaja'}"></span>` : `<button class="dia ${i > 4 ? 'finde' : ''}" style="${st}" ${d < S.hoy ? 'disabled' : ''} data-a="nuevo" data-f="${d}" data-e="${e ? e.id : ''}" aria-label="Añadir turno ${e ? `a ${esc(e.nombre)} ` : ''}el ${diaLargo(d)}"></button>`;
+      const fes = S.festivos.includes(d), aus = e && S.ausencias.some((a) => a.empleadoId === e.id && a.estado === 'aprobada' && a.desde <= d && d <= a.hasta), st = `left:${pc(i * 1440)};width:${pc(1440)}`;
+      return aus ? `<span class="dia fuera" style="${st}" title="No trabaja"></span>` : `<button class="dia ${fes ? 'fuera festivo' : i > 4 ? 'finde' : ''}" ${fes ? 'title="Festivo. Pulsa para asignar horas extra"' : ''} style="${st}" ${d < S.hoy ? 'disabled' : ''} data-a="nuevo" data-f="${d}" data-e="${e ? e.id : ''}" aria-label="Añadir turno ${e ? `a ${esc(e.nombre)} ` : ''}el ${diaLargo(d)}"></button>`;
     }).join('');
     const filas = activos().map((e) => {
       const p = r.personas[e.id] || { min: 0, objetivo: 0, extra: 0 }, mal = malos.some((c) => c.empleadoId === e.id && c.semana);
       const rojo = S.conflictos.filter((c) => c.code === 'descanso' && c.empleadoId === e.id).map((c) => { const [a, b] = c.turnos.map((id) => S.turnos.find((t) => t.id === id)); if (!a || !b) return ''; const x = abs(a)[1], y = abs(b)[0]; return `<span class="poco" style="left:${pc(Math.max(0, x))};width:${pc(y - Math.max(0, x))}"></span>`; }).join('');
-      return `<div class="quien">${esc(e.nombre)}<small class="${mal ? 'mal' : ''}">${hh(p.min)} de ${e.horasSemana}${p.extra ? `, ${hh(p.extra)} más` : ''}</small></div><div class="pista">${columnas(e)}${rojo}${S.turnos.filter((t) => t.empleadoId === e.id).map((t) => barra(t, conf)).join('')}</div>`;
+      return `<div class="quien">${esc(e.nombre)}<small class="${mal ? 'mal' : ''}">${hh(p.min)} de ${Math.round(e.horasSemana * (5 - dias.slice(0, 5).filter((d) => S.festivos.includes(d)).length) / 5 * 10) / 10}${p.extra ? `, ${hh(p.extra)} más` : ''}</small></div><div class="pista">${columnas(e)}${rojo}${S.turnos.filter((t) => t.empleadoId === e.id).map((t) => barra(t, conf)).join('')}</div>`;
     }).join('');
     const nada = !S.empleados.length || !S.cobertura.some((c) => c.minimo.some(Boolean));
     return `<div class="fila"><button data-a="semana" data-n="-7" aria-label="Semana anterior">‹</button><button data-a="semana" data-n="7" aria-label="Semana siguiente">›</button>

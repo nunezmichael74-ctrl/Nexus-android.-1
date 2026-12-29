@@ -359,7 +359,7 @@ const panel = {
     if (!b.todo) { const c = lista().find((x) => x.id === b.id); exigir(c && c.solucion, 'Ese conflicto ya no existe o no tiene solución automática', 409); dar(c); return; }
     let n = 0; const vistos = new Set();
     for (; n < 200; n++) {
-      const c = lista().find((x) => x.nivel !== 'aviso' && x.solucion && !vistos.has(x.nivel + x.texto));
+      const c = lista().find((x) => x.nivel !== 'aviso' && !x.festivo && x.solucion && !vistos.has(x.nivel + x.texto));
       if (!c) break;
       vistos.add(c.nivel + c.texto);
       try { dar(c); } catch (err) { if (!(err instanceof Fallo)) throw err; } // p. ej. ya tiene fichajes: se deja como está

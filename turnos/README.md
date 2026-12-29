@@ -38,7 +38,7 @@ Una instalación nueva arranca con `plantillas/almacen-14-muelles.json`: puestos
 
 - **Muelles**: vista semanal por muelle, con los camiones previstos de la semana. Los muelles de cada puesto se indican en Ajustes.
 - **Puesto y turno habituales** de cada persona (en Equipo): el generador los respeta y solo pone a otra persona si falta la titular.
-- **Festivos** (en Ajustes): no se planifican turnos y descuentan horas de la semana.
+- **Festivos** (en Ajustes): el generador no planifica turnos y cada uno resta un día de contrato. Para trabajar un festivo, pulsa su casilla en el Cuadrante y asigna a alguien, o deja el turno sin asignar y ofrécelo al equipo tras publicar. Todas esas horas cuentan como extra y salen en su propia columna de la nómina.
 - **Cargar archivo**: con la app sin equipo ni turnos, el panel admite un JSON con `empleados`, `ausencias`, `turnos` y `volumenes`. Contiene datos personales: no lo subas al repositorio.
 
 Los turnos son de 8 horas. Para hacer horas extra, alarga el turno o añade otro: el panel cuenta lo que pasa del contrato semanal y no deja publicar una semana que supere los topes de Ajustes.

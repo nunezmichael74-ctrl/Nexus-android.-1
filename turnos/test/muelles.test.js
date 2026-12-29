@@ -66,3 +66,25 @@ test('sin la habilidad Carretilla no se asigna a nadie', async () => {
   const s = (await pide(`estado?semana=${l4}`)).d, id = s.empleados.find((e) => e.nombre === 'Nueva').id;
   assert.ok(s.turnos.some((t) => t.fecha >= l4 && t.empleadoId)); assert.ok(!s.turnos.some((t) => t.empleadoId === id));
 });
+test('un festivo solo se trabaja a mano y cuenta entero como horas extra', async () => {
+  const l5 = '2030-07-01', fes = '2030-07-03'; await pide('ajustes', { festivos: [F, fes] });
+  const t = { fecha: fes, tipoId: 'M7', inicio: '07:00', fin: '15:00', pausa: 15, puestoId: 'refuerzo' };
+  let s = (await pide('estado')).d; const p0 = s.empleados.find((e) => e.nombre === 'P0').id;
+  await pide('turnos', { ...t, empleadoId: p0 }); await pide('turnos', { ...t, empleadoId: null });
+  await pide('generar', { semana: l5 }); s = (await pide(`estado?semana=${l5}`)).d;
+  const dia = s.turnos.filter((x) => x.fecha === fes); assert.deepEqual(dia.map((x) => x.empleadoId).sort(), [null, p0].sort());
+  assert.equal(s.resumen.personas[p0].min, 2400); assert.equal(s.resumen.personas[p0].extra, 480); assert.equal(s.resumen.extra, 480);
+  const libre = dia.find((x) => !x.empleadoId), c = (await pide(`candidatos?turno=${libre.id}`)).d;
+  assert.ok(c.aptos.length); assert.ok(c.aptos.every((a) => a.extra === 480 && /en festivo/.test(a.motivos.join())));
+  await pide('resolver', { semana: l5, todo: true }); s = (await pide(`estado?semana=${l5}`)).d;
+  assert.equal(s.turnos.find((x) => x.id === libre.id).empleadoId, null); // extra voluntaria: no se asigna sola
+  assert.equal((await pide('publicar', { semana: l5, conHuecos: true })).s, 200);
+  assert.equal((await pide('ofertas', { turnoId: libre.id })).s, 200);
+});
+test('la nómina separa las horas trabajadas en festivo', () => {
+  const F2 = require('../lib/fichaje'), e = { id: 'a', nombre: 'A', horasSemana: 40 };
+  const ses = (d, h) => ({ id: d, emp: 'a', entrada: new Date(`${d}T07:00:00`).getTime(), salida: new Date(`${d}T${h}:00:00`).getTime(), pausas: [] });
+  const registro = { sesiones: new Map(['2030-07-01', '2030-07-02', '2030-07-03', '2030-07-04', '2030-07-05'].map((d) => [d, ses(d, d.endsWith('05') ? 16 : 15)])), deTurno: () => null };
+  const [f] = F2.nomina({ reglas: {}, festivos: ['2030-07-03'], empleados: [e], turnos: [], ausencias: [] }, registro, '2030-07', () => true);
+  assert.deepEqual([f.real, f.ordinarias, f.extra, f.festivo], [2460, 1920, 540, 480]);
+});
