@@ -309,7 +309,7 @@ function generar(ctx, lunes, fijos, { desde, semilla = 7, iteraciones = 45000, m
   const emp = new Map(ctx.empleados.map((e) => [e.id, e]));
   const pueden = huecos.map((h) => ctx.empleados.filter((e) => !impedimentosFijos(ctx, e, h).length).map((e) => e.id));
   // Quien tiene un hueco como puesto habitual va antes que el resto, aunque a otros les falten horas
-  const titulares = huecos.map((h) => new Set(ctx.empleados.filter((e) => habitual(e, h)).map((e) => e.id)));
+  const titulares = huecos.map((h, i) => new Set(pueden[i].filter((id) => habitual(emp.get(id), h))));
   const fijoSemana = new Map(ctx.empleados.map((e) => [e.id, suyos.get(e.id).filter((t) => info(t, r).lunes === l)]));
   const metas = new Map(ctx.empleados.map((e) => [e.id, objetivo(ctx, e, l)]));
   const asig = new Map(ctx.empleados.map((e) => [e.id, []])); // empleado -> índices de hueco
@@ -345,8 +345,8 @@ function generar(ctx, lunes, fijos, { desde, semilla = 7, iteraciones = 45000, m
     return mejor;
   };
 
-  // 1) Voraz: primero los huecos con menos gente posible
-  const orden = huecos.map((_, i) => i).sort((a, b) => pueden[a].length - pueden[b].length || (huecos[a].fecha < huecos[b].fecha ? -1 : huecos[a].fecha > huecos[b].fecha ? 1 : 0));
+  // 1) Voraz: primero cada titular en su puesto, después los huecos con menos gente posible
+  const orden = huecos.map((_, i) => i).sort((a, b) => !titulares[a].size - !titulares[b].size || pueden[a].length - pueden[b].length || (huecos[a].fecha < huecos[b].fecha ? -1 : huecos[a].fecha > huecos[b].fecha ? 1 : 0));
   for (const i of orden) { const id = mejorPara(i); if (id) poner(i, id); }
 
   // 2) Mejora: mover, intercambiar y encadenar para tapar huecos (recocido simulado)
