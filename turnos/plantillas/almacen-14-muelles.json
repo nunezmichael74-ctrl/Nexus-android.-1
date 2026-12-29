@@ -16,7 +16,9 @@
     { "id": "m7-8", "nombre": "Muelles 7-8", "muelles": [7, 8], "habilidades": [] },
     { "id": "m9", "nombre": "Muelle 9", "muelles": [9], "habilidades": [] },
     { "id": "m12-13", "nombre": "Muelles 12-13", "muelles": [12, 13], "habilidades": [] },
-    { "id": "m14", "nombre": "Muelle 14", "muelles": [14], "habilidades": [] }
+    { "id": "m14", "nombre": "Muelle 14", "muelles": [14], "habilidades": [] },
+    { "id": "ubicacion", "nombre": "Ubicación de palets", "muelles": [], "habilidades": [], "refuerzo": true },
+    { "id": "carga", "nombre": "Carga y descarga", "muelles": [], "habilidades": [], "refuerzo": true }
   ],
   "cobertura": [
     { "puestoId": "m1-2", "tipoId": "M7", "minimo": [1, 1, 1, 1, 1, 0, 0] },
@@ -32,7 +34,10 @@
     { "puestoId": "m12-13", "tipoId": "M8", "minimo": [1, 1, 1, 1, 1, 0, 0] },
     { "puestoId": "m12-13", "tipoId": "T12", "minimo": [1, 1, 1, 1, 1, 0, 0] },
     { "puestoId": "m14", "tipoId": "M8", "minimo": [1, 1, 1, 1, 1, 0, 0] },
-    { "puestoId": "m14", "tipoId": "T12", "minimo": [1, 1, 1, 1, 1, 0, 0] }
+    { "puestoId": "m14", "tipoId": "T12", "minimo": [1, 1, 1, 1, 1, 0, 0] },
+    { "puestoId": "ubicacion", "tipoId": "M7", "minimo": [1, 1, 1, 1, 1, 0, 0] },
+    { "puestoId": "ubicacion", "tipoId": "T12", "minimo": [1, 1, 1, 1, 1, 0, 0] },
+    { "puestoId": "carga", "tipoId": "M7", "minimo": [1, 1, 1, 1, 1, 0, 0] }
   ],
   "festivos": ["2027-01-01"]
 }

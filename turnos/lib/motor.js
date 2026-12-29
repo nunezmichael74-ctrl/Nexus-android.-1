@@ -345,12 +345,17 @@ function generar(ctx, lunes, fijos, { desde, semilla = 7, iteraciones = 45000, m
     return mejor;
   };
 
+  // Un puesto de refuerzo solo se cubre cuando los demás ya lo están
+  const refuerzos = new Set((ctx.puestos instanceof Map ? [...ctx.puestos.values()] : ctx.puestos).filter((p) => p.refuerzo).map((p) => p.id));
+  const peso = huecos.map((h) => (refuerzos.has(h.puestoId) ? 4e3 : 1e4));
   // 1) Voraz: primero cada titular en su puesto, después los huecos con menos gente posible
-  const orden = huecos.map((_, i) => i).sort((a, b) => !titulares[a].size - !titulares[b].size || pueden[a].length - pueden[b].length || (huecos[a].fecha < huecos[b].fecha ? -1 : huecos[a].fecha > huecos[b].fecha ? 1 : 0));
+  const orden = huecos.map((_, i) => i).sort((a, b) => !titulares[a].size - !titulares[b].size || peso[b] - peso[a] || pueden[a].length - pueden[b].length || (huecos[a].fecha < huecos[b].fecha ? -1 : huecos[a].fecha > huecos[b].fecha ? 1 : 0));
   for (const i of orden) { const id = mejorPara(i); if (id) poner(i, id); }
+  // Quien ya está en su puesto habitual no se mueve: hacerlo no crea capacidad y complica la búsqueda
+  quien.forEach((id, i) => { if (id && titulares[i].has(id)) pueden[i] = [id]; });
 
   // 2) Mejora: mover, intercambiar y encadenar para tapar huecos (recocido simulado)
-  const total = () => quien.filter((q) => !q).length * 1e4 + ctx.empleados.reduce((s, e) => s + coste(e.id), 0);
+  const total = () => quien.reduce((s, q, i) => s + (q ? 0 : peso[i]), 0) + ctx.empleados.reduce((s, e) => s + coste(e.id), 0);
   let act = total(), mejor = act, copia = quien.slice();
   const restaura = (q) => { for (const a of asig.values()) a.length = 0; q.forEach((id, i) => { quien[i] = id; if (id) asig.get(id).push(i); }); };
   for (let n = 0; n < iteraciones && huecos.length && Date.now() - t0 < maxMs; n++) {

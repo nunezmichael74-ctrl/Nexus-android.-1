@@ -242,7 +242,7 @@ function guardarAjustes(b) {
     estado.tipos = n;
   }
   if (b.puestos) {
-    const n = lista(b.puestos, 60).map((p) => ({ id: texto(p.id, 12) || nuevoId(), nombre: texto(p.nombre, 40), muelles: [...new Set((Array.isArray(p.muelles) ? p.muelles : []).map((m) => Math.round(numero(m, 1, estado.muelles, 'Muelle'))))].sort((x, y) => x - y), habilidades: (p.habilidades || []).filter((h) => estado.habilidades.includes(h)) }));
+    const n = lista(b.puestos, 60).map((p) => ({ id: texto(p.id, 12) || nuevoId(), nombre: texto(p.nombre, 40), refuerzo: !!p.refuerzo, muelles: [...new Set((Array.isArray(p.muelles) ? p.muelles : []).map((m) => Math.round(numero(m, 1, estado.muelles, 'Muelle'))))].sort((x, y) => x - y), habilidades: (p.habilidades || []).filter((h) => estado.habilidades.includes(h)) }));
     exigir(n.every((p) => p.nombre), 'Cada puesto necesita un nombre');
     exigir(new Set(n.map((p) => p.id)).size === n.length, 'Puestos repetidos');
     estado.puestos = n;
