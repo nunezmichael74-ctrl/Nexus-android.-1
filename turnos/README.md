@@ -39,6 +39,7 @@ Una instalación nueva arranca con `plantillas/almacen-14-muelles.json`: puestos
 - **Muelles**: vista semanal por muelle, con los camiones previstos de la semana. Los muelles de cada puesto se indican en Ajustes.
 - **Puesto y turno habituales** de cada persona (en Equipo): el generador los respeta y solo pone a otra persona si falta la titular.
 - **Festivos** (en Ajustes): el generador no planifica turnos y cada uno resta un día de contrato. Para trabajar un festivo, pulsa su casilla en el Cuadrante y asigna a alguien, o deja el turno sin asignar y ofrécelo al equipo tras publicar. Todas esas horas cuentan como extra y salen en su propia columna de la nómina.
+  La plantilla trae el calendario de 2027 de la ciudad de Girona: 12 festivos de Cataluña (Orden EMT/52/2026) y 2 locales, 26 de julio y 29 de octubre. Actualízalo cada año.
 - **Cargar archivo**: con la app sin equipo ni turnos, el panel admite un JSON con `empleados`, `ausencias`, `turnos` y `volumenes`. Contiene datos personales: no lo subas al repositorio.
 
 Los turnos son de 8 horas. Para hacer horas extra, alarga el turno o añade otro: el panel cuenta lo que pasa del contrato semanal y no deja publicar una semana que supere los topes de Ajustes.
