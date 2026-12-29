@@ -34,14 +34,16 @@ cumplir la ley es lo adecuado: aplica las reglas siempre igual, explica cada dec
 
 ## Configuración de 14 muelles
 
-Una instalación nueva arranca con `plantillas/almacen-14-muelles.json`: puestos en los muelles 5-6, 7-8, 9, 12-13 y 14, con una persona de mañana y otra de tarde de lunes a viernes. Con `PLANTILLA=vacia` arranca sin puestos.
+Una instalación nueva arranca con `plantillas/almacen-14-muelles.json`: puestos en los muelles 5-6, 7-8, 9, 12-13 y 14, con una persona de mañana y otra de tarde de lunes a viernes. El puesto 1-4 está activo pero sin personas mínimas, y los muelles 10 y 11 constan como deshabilitados. Con `PLANTILLA=vacia` arranca sin puestos.
 
-- **Muelles**: vista semanal por muelle, con las entradas y salidas previstas. Los muelles de cada puesto se indican en Ajustes.
+- **Muelles**: vista semanal por muelle, con los camiones previstos de la semana. Los muelles de cada puesto se indican en Ajustes.
 - **Puesto y turno habituales** de cada persona (en Equipo): el generador los respeta y solo pone a otra persona si falta la titular.
 - **Festivos** (en Ajustes): no se planifican turnos y descuentan horas de la semana.
 - **Cargar archivo**: con la app sin equipo ni turnos, el panel admite un JSON con `empleados`, `ausencias`, `turnos` y `volumenes`. Contiene datos personales: no lo subas al repositorio.
 
-Las horas de salida de la plantilla son un supuesto de 8 horas por turno. Revísalas en Ajustes.
+Los turnos son de 8 horas. Para hacer horas extra, alarga el turno o añade otro: el panel cuenta lo que pasa del contrato semanal y no deja publicar una semana que supere los topes de Ajustes.
+
+Una ausencia «Sin concretar» bloquea esos días, pero no suma en la nómina hasta indicar su motivo en Bajas y ausencias.
 
 ## Reglas aplicadas
 

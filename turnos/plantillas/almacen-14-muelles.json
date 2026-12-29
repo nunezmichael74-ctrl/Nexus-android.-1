@@ -1,6 +1,7 @@
 {
   "empresa": "Almacén de 14 muelles",
   "muelles": 14,
+  "muellesCerrados": [10, 11],
   "habilidades": [],
   "tipos": [
     { "id": "M7", "nombre": "Mañana 7 h", "inicio": "07:00", "fin": "15:00", "pausa": 15, "color": "#f5bd1f" },
@@ -9,6 +10,7 @@
     { "id": "T13", "nombre": "Tarde 13 h", "inicio": "13:00", "fin": "21:00", "pausa": 15, "color": "#2f4b9b" }
   ],
   "puestos": [
+    { "id": "m1-4", "nombre": "Muelles 1-4", "muelles": [1, 2, 3, 4], "habilidades": [] },
     { "id": "m5-6", "nombre": "Muelles 5-6", "muelles": [5, 6], "habilidades": [] },
     { "id": "m7-8", "nombre": "Muelles 7-8", "muelles": [7, 8], "habilidades": [] },
     { "id": "m9", "nombre": "Muelle 9", "muelles": [9], "habilidades": [] },

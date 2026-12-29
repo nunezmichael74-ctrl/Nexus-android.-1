@@ -29,7 +29,7 @@ const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const nuevoCodigo = () => Array.from({ length: 10 }, () => ALFABETO[crypto.randomInt(ALFABETO.length)]).join('');
 
 // ---------------------------------------------------------------- estado
-const VACIO = { empresa: 'Mi empresa', reglas: {}, habilidades: [], tipos: [], puestos: [], cobertura: [], empleados: [], turnos: [], semanas: {}, ausencias: [], ofertas: [], cambios: [], avisos: [], muelles: 14, festivos: [], volumenes: {} };
+const VACIO = { empresa: 'Mi empresa', reglas: {}, habilidades: [], tipos: [], puestos: [], cobertura: [], empleados: [], turnos: [], semanas: {}, ausencias: [], ofertas: [], cambios: [], avisos: [], muelles: 14, muellesCerrados: [], festivos: [], volumenes: {} };
 let estado;
 if (fs.existsSync(FICHERO)) estado = { ...structuredClone(VACIO), ...JSON.parse(fs.readFileSync(FICHERO, 'utf8')) }; // si está dañado, mejor no arrancar que perder datos
 else estado = { ...structuredClone(VACIO), ...(process.env.DEMO ? require('./lib/demo')(nuevoCodigo) : {
@@ -148,7 +148,7 @@ function aplicarAusencia(a) {
     const c = o.candidatos.find((x) => x.empleadoId === a.empleadoId && x.estado === 'enviada');
     if (c && t.fecha >= a.desde && t.fecha <= a.hasta) { c.estado = 'cerrada'; if (!o.candidatos.some((x) => x.estado === 'enviada')) ampliarOferta(o); }
   }
-  const motivo = { vacaciones: 'Vacaciones', baja: 'Baja', permiso: 'Permiso', falta: 'Ausencia', libre: 'Día sin trabajar' }[a.tipo];
+  const motivo = { vacaciones: 'Vacaciones', baja: 'Baja', permiso: 'Permiso', falta: 'Ausencia', libre: 'Ausencia' }[a.tipo];
   for (const t of libres) if (publicada(t)) crearOferta(t, `${motivo} de ${nombre(a.empleadoId)}`, [a.empleadoId]);
   return libres.length;
 }
@@ -229,6 +229,7 @@ function guardarAjustes(b) {
   const lista = (v, max) => { exigir(Array.isArray(v) && v.length <= max, 'Datos no válidos'); return v; };
   if (b.empresa !== undefined) estado.empresa = texto(b.empresa, 60) || estado.empresa;
   if (b.muelles !== undefined) estado.muelles = Math.round(numero(b.muelles, 0, 200, 'Número de muelles'));
+  if (b.muellesCerrados) estado.muellesCerrados = [...new Set(lista(b.muellesCerrados, 200).map((m) => Math.round(numero(m, 1, estado.muelles, 'Muelle deshabilitado'))))].sort((x, y) => x - y);
   if (b.festivos) estado.festivos = [...new Set(lista(b.festivos, 400).map(fecha))].sort();
   if (b.habilidades) {
     estado.habilidades = [...new Set(lista(b.habilidades, 60).map((h) => texto(h, 40)).filter(Boolean))];
@@ -246,6 +247,7 @@ function guardarAjustes(b) {
     exigir(new Set(n.map((p) => p.id)).size === n.length, 'Puestos repetidos');
     estado.puestos = n;
   }
+  for (const p of estado.puestos) { const c = (p.muelles || []).find((m) => estado.muellesCerrados.includes(m)); exigir(!c, `El muelle ${c} está deshabilitado: quítalo del puesto ${p.nombre}`); }
   if (b.cobertura) estado.cobertura = lista(b.cobertura, 600).map((c) => ({ puestoId: String(c.puestoId), tipoId: String(c.tipoId), minimo: Array.from({ length: 7 }, (_, d) => Math.round(numero((c.minimo || [])[d] || 0, 0, 50, 'Cobertura'))) }));
   estado.cobertura = estado.cobertura.filter((c) => estado.puestos.some((p) => p.id === c.puestoId) && estado.tipos.some((t) => t.id === c.tipoId));
   if (b.reglas) {
@@ -265,7 +267,7 @@ function vistaPanel(sem) {
   const anio = sem.slice(0, 4);
   return {
     version, hoy: hoy(), ahora: ahora(), semana: sem, publicada: estado.semanas[sem] || null, empresa: estado.empresa, reglas: reglas(),
-    muelles: estado.muelles, festivos: estado.festivos, volumen: estado.volumenes[sem] || null,
+    muelles: estado.muelles, muellesCerrados: estado.muellesCerrados, festivos: estado.festivos, volumen: estado.volumenes[sem] || null,
     habilidades: estado.habilidades, tipos: estado.tipos, puestos: estado.puestos, cobertura: estado.cobertura,
     empleados: estado.empleados.map((e) => ({ ...sinSecretos(e), vacaciones: diasVacaciones(e.id, anio) })),
     turnos: estado.turnos.filter((t) => dentro(t, l - 1, l + 7)),
@@ -431,6 +433,8 @@ const panel = {
     }
   },
   'POST ausencias': (_, b) => ({ liberados: aplicarAusencia(nuevaAusencia(b.empleadoId, b, 'aprobada')) }),
+  // Concretar el motivo de una ausencia sin rehacerla: no cambia las fechas ni los turnos
+  'POST motivo/:id': (_, b, id) => { const a = buscar(estado.ausencias, id, 'la ausencia'); exigir(a.tipo === 'libre' && a.estado === 'aprobada', 'Esa ausencia ya tiene motivo', 409); exigir(['vacaciones', 'baja', 'permiso', 'falta'].includes(b.tipo), 'Tipo de ausencia no válido'); a.tipo = b.tipo; },
   'POST ausencias/:id': (_, b, id) => {
     const a = buscar(estado.ausencias, id, 'la ausencia'), dias = `del ${a.desde.split('-').reverse().join('/')} al ${a.hasta.split('-').reverse().join('/')}`;
     if (b.accion === 'anular') { a.estado = 'anulada'; return; }
@@ -451,7 +455,7 @@ const panel = {
     Object.assign(e, datosEmpleado(b, e));
   },
   'POST ajustes': (_, b) => guardarAjustes(b),
-  'POST volumen': (_, b) => { const sem = lunes(b.semana); if (b.cantidad === '' || b.cantidad == null) delete estado.volumenes[sem]; else estado.volumenes[sem] = Math.round(numero(b.cantidad, 0, 100000, 'Entradas y salidas')); },
+  'POST volumen': (_, b) => { const sem = lunes(b.semana); if (b.cantidad === '' || b.cantidad == null) delete estado.volumenes[sem]; else estado.volumenes[sem] = Math.round(numero(b.cantidad, 0, 100000, 'Camiones previstos')); },
   // Carga inicial: ajustes, equipo y turnos de una vez. Las semanas quedan en borrador para revisarlas.
   'POST importar': (_, b) => {
     exigir(!estado.empleados.length && !estado.turnos.length, 'Solo se puede cargar un archivo cuando todavía no hay equipo ni turnos', 409);
@@ -469,7 +473,7 @@ const panel = {
       const k = buscar(estado.tipos, t.tipoId, 'el tipo de turno');
       estado.turnos.push({ id: nuevoId(), fecha: fecha(t.fecha), tipoId: k.id, inicio: hora(t.inicio || k.inicio), fin: hora(t.fin || k.fin), pausa: k.pausa, puestoId: buscar(estado.puestos, t.puestoId, 'el puesto').id, empleadoId: quien(t.empleado), origen: 'manual' });
     }
-    for (const [s, n] of Object.entries(b.volumenes || {})) estado.volumenes[lunes(s)] = Math.round(numero(n, 0, 100000, 'Entradas y salidas'));
+    for (const [s, n] of Object.entries(b.volumenes || {})) estado.volumenes[lunes(s)] = Math.round(numero(n, 0, 100000, 'Camiones previstos'));
     return { empleados: ids.size, turnos: estado.turnos.length };
   },
   'GET fichajes': (q) => {

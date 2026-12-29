@@ -9,8 +9,8 @@ const tipo = (id) => S.tipos.find((t) => t.id === id);
 const activos = () => S.empleados.filter((e) => e.activo !== false).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 const T = (t) => (t ? `${mayus(diaTxt(t.fecha))} ${t.inicio}–${t.fin}, ${esc(P(t.puestoId))}` : 'Turno eliminado');
 // Etiqueta breve para las barras: «M 7-8» si el puesto son muelles
-const PC = (id) => { const p = S.puestos.find((x) => x.id === id), n = P(id); return p && (p.muelles || []).length ? (p.muelles.join('-').length > 4 ? '' : 'M ') + p.muelles.join('-') : n.length > 6 ? n.slice(0, 5) : n; };
-const TIPO_AUS = { libre: 'No trabaja', vacaciones: 'Vacaciones', baja: 'Baja', permiso: 'Permiso', falta: 'Falta' };
+const PC = (id) => { const p = S.puestos.find((x) => x.id === id), n = P(id), m = (p && p.muelles) || [], r = m.length > 1 && m[m.length - 1] - m[0] === m.length - 1 ? `${m[0]}-${m[m.length - 1]}` : m.join('-'); return m.length ? (r.length > 4 ? '' : 'M ') + r : n.length > 6 ? n.slice(0, 5) : n; };
+const TIPO_AUS = { libre: 'Sin concretar', vacaciones: 'Vacaciones', baja: 'Baja', permiso: 'Permiso', falta: 'Falta' };
 const color = (id) => (tipo(id) || {}).color || '#5b6b75';
 const sobre = (c) => { const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(c.slice(i, i + 2), 16) / 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b > .19 ? '#14242d' : '#fff'; };
 const estilo = (id) => { const c = color(id); return `--c:${c};--t:${sobre(c)}`; };
@@ -60,12 +60,12 @@ const PINTA = {
     const dias = [...Array(6)].map((_, i) => mas(semana, i)).concat(S.turnos.some((t) => t.fecha === mas(semana, 6)) ? [mas(semana, 6)] : []);
     const filas = [...Array(S.muelles)].map((_, k) => {
       const ps = S.puestos.filter((p) => (p.muelles || []).includes(k + 1)).map((p) => p.id);
-      return `<tr><th scope="row"><b>${k + 1}</b></th>${ps.length ? dias.map((d) => {
+      return `<tr><th scope="row"><b>${k + 1}</b></th>${S.muellesCerrados.includes(k + 1) ? `<td colspan="${dias.length}" class="gris fino cerrado">Deshabilitado</td>` : ps.length ? dias.map((d) => {
         const ts = S.turnos.filter((t) => t.fecha === d && ps.includes(t.puestoId)).sort((a, b) => (a.inicio < b.inicio ? -1 : 1));
         return `<td>${ts.map((t) => `<button class="ficha" data-a="turno" data-id="${t.id}" style="${estilo(t.tipoId)}"><b>${t.inicio}</b> ${t.empleadoId ? esc(E(t.empleadoId).nombre) : 'Sin asignar'}</button>`).join('') || (S.festivos.includes(d) ? '<span class="gris fino">Festivo</span>' : '')}</td>`;
       }).join('') : `<td colspan="${dias.length}" class="gris fino">Sin puesto asignado. Añádelo en Ajustes, Puestos.</td>`}</tr>`;
     }).join('');
-    return `<div class="fila"><button data-a="semana" data-n="-7" aria-label="Semana anterior">‹</button><button data-a="semana" data-n="7" aria-label="Semana siguiente">›</button><h1 class="crece">${rango(semana)}</h1><label class="fila">Entradas y salidas previstas <input id="volumen" type="number" min="0" value="${S.volumen ?? ''}" style="width:6.5rem;margin:0"></label></div>
+    return `<div class="fila"><button data-a="semana" data-n="-7" aria-label="Semana anterior">‹</button><button data-a="semana" data-n="7" aria-label="Semana siguiente">›</button><h1 class="crece">${rango(semana)}</h1><label class="fila">Camiones previstos esta semana <input id="volumen" type="number" min="0" value="${S.volumen ?? ''}" style="width:6.5rem;margin:0"></label></div>
       ${S.muelles ? `<div class="tabla"><table class="muelles"><tr><th>Muelle</th>${dias.map((d) => `<th>${mayus(diaTxt(d))}</th>`).join('')}</tr>${filas}</table></div>` : '<p class="vacio-txt">Indica en Ajustes cuántos muelles tiene el almacén.</p>'}`;
   },
   cuadrante() {
@@ -95,7 +95,7 @@ const PINTA = {
       ${S.conflictos.length ? `<ul class="lista">${[...malos, ...huecos, ...avisos].slice(0, 40).map(conflicto).join('')}</ul>${S.conflictos.length > 40 ? `<p class="gris fino">Y ${S.conflictos.length - 40} más.</p>` : ''}` : S.turnos.length ? '<p class="vacio-txt">Sin conflictos: descansos, horas y cobertura correctos.</p>' : '<p class="vacio-txt">Todavía no hay turnos esta semana.</p>'}</aside></div>`;
   },
   incidencias() {
-    const pend = S.ausencias.filter((a) => a.estado === 'pendiente'), vig = S.ausencias.filter((a) => a.estado === 'aprobada' && a.hasta >= S.hoy).sort((a, b) => (a.desde < b.desde ? -1 : 1));
+    const pend = S.ausencias.filter((a) => a.estado === 'pendiente'), vig = S.ausencias.filter((a) => a.estado === 'aprobada' && (a.hasta >= S.hoy || a.tipo === 'libre')).sort((a, b) => (a.desde < b.desde ? -1 : 1));
     const EST = { abierta: ['ojo', 'Esperando respuesta'], aceptada: ['ok', 'Aceptado'], sincandidatos: ['mal', 'Sin candidatos'], aprobada: ['ok', 'Cubierto'], cancelada: ['', 'Cancelada'], caducada: ['', 'Caducada'] };
     const CAND = { enviada: 'Sin responder', aceptada: 'Acepta', rechazada: 'No puede', cerrada: 'Cerrada' };
     return `<div class="fila"><h1 class="crece">Bajas y ausencias</h1><button class="pri" data-a="ausencia">Registrar ausencia</button></div>
@@ -105,7 +105,7 @@ const PINTA = {
         ${o.detalle && o.estado === 'sincandidatos' ? `<p class="fino gris" style="margin-top:.4rem">${esc(o.detalle)}</p>` : ''}
         ${['abierta', 'aceptada', 'sincandidatos'].includes(o.estado) ? `${o.candidatos.length ? `<table class="fino" style="margin-top:.4rem"><tr><th>Orden de encaje</th><th>Motivo</th><th>Respuesta</th></tr>${o.candidatos.map((c) => `<tr><td>${esc(E(c.empleadoId).nombre)}</td><td>${esc(c.motivos.join('. '))}</td><td>${CAND[c.estado]}</td></tr>`).join('')}</table>` : ''}
         <div class="fila" style="margin-top:.6rem">${o.estado === 'aceptada' ? `<button class="pri" data-a="oferta" data-id="${o.id}" data-v="aprobar">Aprobar</button><button data-a="oferta" data-id="${o.id}" data-v="rechazar">Buscar a otra persona</button>` : `<button data-a="turno" data-id="${o.turnoId}">Asignar a mano</button>`}<button class="enlace" data-a="oferta" data-id="${o.id}" data-v="cancelar">Cancelar oferta</button></div>` : ''}</li>`).join('')}</ul>` : '<p class="vacio-txt">Ningún turno pendiente. Al registrar una baja, sus turnos publicados aparecen aquí y se ofrecen a quien mejor encaja.</p>'}
-      <h2>Ausencias en curso y próximas</h2>${vig.length ? `<div class="tabla"><table><tr><th>Persona</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th></th></tr>${vig.map((a) => `<tr><td>${esc(E(a.empleadoId).nombre)}</td><td>${TIPO_AUS[a.tipo]}</td><td>${corta(a.desde)}</td><td>${corta(a.hasta)}</td><td class="n"><button class="mini" data-a="aus" data-id="${a.id}" data-v="anular">Anular</button></td></tr>`).join('')}</table></div>` : '<p class="vacio-txt">Nadie ausente.</p>'}`;
+      <h2>Ausencias en curso, próximas y sin concretar</h2>${vig.length ? `<div class="tabla"><table><tr><th>Persona</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th></th></tr>${vig.map((a) => `<tr><td>${esc(E(a.empleadoId).nombre)}</td><td>${a.tipo === 'libre' ? `<select data-motivo="${a.id}" aria-label="Motivo de la ausencia de ${esc(E(a.empleadoId).nombre)}"><option value="">Sin concretar</option>${['vacaciones', 'baja', 'permiso', 'falta'].map((k) => `<option value="${k}">${TIPO_AUS[k]}</option>`).join('')}</select>` : TIPO_AUS[a.tipo]}</td><td>${corta(a.desde)}</td><td>${corta(a.hasta)}</td><td class="n"><button class="mini" data-a="aus" data-id="${a.id}" data-v="anular">Anular</button></td></tr>`).join('')}</table></div>` : '<p class="vacio-txt">Nadie ausente.</p>'}`;
   },
   cambios() {
     const EST = { companero: ['ojo', 'Espera al compañero'], responsable: ['ojo', 'Por aprobar'], aprobado: ['ok', 'Aprobado'], rechazado: ['', 'Rechazado'], anulado: ['', 'Anulado'], caducado: ['', 'Caducado'] };
@@ -133,7 +133,7 @@ const PINTA = {
     const r = S.reglas, num = (k, t, a, z, paso = 1) => `<label>${t}<input type="number" name="r_${k}" value="${r[k]}" min="${a}" max="${z}" step="${paso}" required></label>`;
     return `<form id="ajustes" class="pila"><div class="fila"><h1 class="crece">Ajustes</h1><button class="pri">Guardar ajustes</button></div>
       <label style="max-width:24rem">Nombre de la empresa o centro<input name="empresa" value="${esc(S.empresa)}" maxlength="60"></label>
-      <div class="campos" style="max-width:40rem"><label>Número de muelles<input type="number" name="muelles" min="0" max="200" value="${S.muelles}" required></label><label>Festivos (dd/mm/aaaa, separados por comas)<input name="festivos" value="${S.festivos.map((f) => f.split('-').reverse().join('/')).join(', ')}"></label></div>
+      <div class="campos" style="max-width:40rem"><label>Número de muelles<input type="number" name="muelles" min="0" max="200" value="${S.muelles}" required></label><label>Muelles deshabilitados<input name="muellesCerrados" value="${S.muellesCerrados.join(', ')}" placeholder="10, 11"></label><label>Festivos (dd/mm/aaaa, separados por comas)<input name="festivos" value="${S.festivos.map((f) => f.split('-').reverse().join('/')).join(', ')}"></label></div>
       <label style="max-width:40rem">Habilidades y carnés, separados por comas<input name="habilidades" value="${esc(S.habilidades.join(', '))}" placeholder="Carretilla, Preparación, ADR"></label>
       <h2>Turnos</h2><div class="tabla"><table class="matriz" id="tTipos"><tr><th>Nombre</th><th>Entrada</th><th>Salida</th><th>Pausa (min)</th><th>Color</th><th></th></tr>${S.tipos.map(filaTipo).join('')}</table></div><button type="button" data-a="mas-tipo">Añadir turno</button>
       <h2>Puestos</h2><p class="gris fino">Marca las habilidades que exige cada puesto. Si añades habilidades, guarda para verlas aquí.</p><div class="tabla"><table id="tPuestos"><tr><th>Puesto</th><th>Muelles</th><th>Exige</th><th></th></tr>${S.puestos.map(filaPuesto).join('')}</table></div><button type="button" data-a="mas-puesto">Añadir puesto</button>
@@ -190,7 +190,7 @@ function dlgPersona(e) {
     <div class="fila"><button class="pri">Guardar</button>${n ? '' : `<button type="button" data-a="nuevo-codigo" data-id="${e.id}">Cambiar código</button><button type="button" class="mal" data-a="desactivar" data-id="${e.id}">Quitar del equipo</button>`}${cerrar}</div></form>`);
 }
 function dlgAusencia() {
-  abrir(`<form id="fAus" class="pila"><h2>Registrar ausencia</h2><label>Persona<select name="empleadoId" required>${activos().map((e) => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select></label><label>Tipo<select name="tipo"><option value="baja">Baja</option><option value="falta">Falta</option><option value="permiso">Permiso</option><option value="vacaciones">Vacaciones</option><option value="libre">No trabaja (sin especificar)</option></select></label>
+  abrir(`<form id="fAus" class="pila"><h2>Registrar ausencia</h2><label>Persona<select name="empleadoId" required>${activos().map((e) => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select></label><label>Tipo<select name="tipo"><option value="baja">Baja</option><option value="falta">Falta</option><option value="permiso">Permiso</option><option value="vacaciones">Vacaciones</option><option value="libre">Sin concretar</option></select></label>
     <div class="campos"><label>Desde<input type="date" name="desde" value="${S.hoy}" required></label><label>Hasta<input type="date" name="hasta" value="${S.hoy}" required></label></div><p class="fino gris">Sus turnos quedan libres. Los ya publicados se ofrecen al momento a quien mejor encaja. No anotes diagnósticos ni datos de salud.</p><div class="fila"><button class="pri">Registrar y buscar sustituto</button>${cerrar}</div></form>`);
 }
 const local = (ts) => (ts ? `${fechaTs(ts)}T${hora(ts)}` : '');
@@ -242,6 +242,7 @@ document.addEventListener('input', (ev) => { if (ev.target.closest('#ajustes')) 
 document.addEventListener('change', async (ev) => {
   const x = ev.target, f = x.closest('#fTurno');
   if (x.id === 'mes' && x.value) { mesF = x.value; try { await cargar(); } catch (e) { decir(e.message, true); } }
+  if (x.dataset.motivo && x.value) hacer(`motivo/${x.dataset.motivo}`, { tipo: x.value }, 'Motivo guardado');
   if (x.id === 'volumen') hacer('volumen', { semana, cantidad: x.value }, 'Cantidad guardada');
   if (x.id === 'importar' && x.files[0]) { try { await hacer('importar', JSON.parse(await x.files[0].text()), (r) => `Cargadas ${r.empleados} personas y ${r.turnos} turnos. Revisa y publica`); } catch { decir('El archivo no es una configuración válida', true); } x.value = ''; }
   if (f) {
@@ -263,7 +264,7 @@ document.addEventListener('submit', async (ev) => {
   } else if (f.id === 'ajustes') {
     const reglas = {}; for (const i of $$('[name^=r_]', f)) reglas[i.name.slice(2)] = i.type === 'checkbox' ? i.checked : Number(i.value);
     const v = (tr, n) => $(`[name=${n}]`, tr).value;
-    const c = { empresa: d.empresa, muelles: d.muelles, festivos: d.festivos.split(/[,;\s]+/).filter(Boolean).map((x) => { const [a, m, y] = x.split('/'); return `${y}-${pad(m)}-${pad(a)}`; }), habilidades: d.habilidades.split(','), reglas,
+    const c = { empresa: d.empresa, muelles: d.muelles, muellesCerrados: d.muellesCerrados.split(/[\s,;]+/).filter(Boolean), festivos: d.festivos.split(/[,;\s]+/).filter(Boolean).map((x) => { const [a, m, y] = x.split('/'); return `${y}-${pad(m)}-${pad(a)}`; }), habilidades: d.habilidades.split(','), reglas,
       tipos: $$('#tTipos tr[data-id]').map((tr) => ({ id: tr.dataset.id, nombre: v(tr, 'n'), inicio: v(tr, 'i'), fin: v(tr, 'f'), pausa: v(tr, 'p'), color: v(tr, 'c') })),
       puestos: $$('#tPuestos tr[data-id]').map((tr) => ({ id: tr.dataset.id, nombre: v(tr, 'n'), muelles: v(tr, 'm').split(/[\s,;-]+/).filter(Boolean), habilidades: $$('input:checked', tr).map((x) => x.value) })) };
     if ($('#tCob')) c.cobertura = $$('#tCob tr[data-p]').map((tr) => ({ puestoId: tr.dataset.p, tipoId: tr.dataset.t, minimo: $$('input', tr).map((i) => Number(i.value)) }));
