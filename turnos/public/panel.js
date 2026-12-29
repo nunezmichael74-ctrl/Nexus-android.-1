@@ -8,7 +8,9 @@ const P = (id) => (S.puestos.find((p) => p.id === id) || { nombre: 'Puesto elimi
 const tipo = (id) => S.tipos.find((t) => t.id === id);
 const activos = () => S.empleados.filter((e) => e.activo !== false).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 const T = (t) => (t ? `${mayus(diaTxt(t.fecha))} ${t.inicio}–${t.fin}, ${esc(P(t.puestoId))}` : 'Turno eliminado');
-const TIPO_AUS = { vacaciones: 'Vacaciones', baja: 'Baja', permiso: 'Permiso', falta: 'Falta' };
+// Etiqueta breve para las barras: «M 7-8» si el puesto son muelles
+const PC = (id) => { const p = S.puestos.find((x) => x.id === id), n = P(id); return p && (p.muelles || []).length ? (p.muelles.join('-').length > 4 ? '' : 'M ') + p.muelles.join('-') : n.length > 6 ? n.slice(0, 5) : n; };
+const TIPO_AUS = { libre: 'No trabaja', vacaciones: 'Vacaciones', baja: 'Baja', permiso: 'Permiso', falta: 'Falta' };
 const color = (id) => (tipo(id) || {}).color || '#5b6b75';
 const sobre = (c) => { const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(c.slice(i, i + 2), 16) / 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b > .19 ? '#14242d' : '#fff'; };
 const estilo = (id) => { const c = color(id); return `--c:${c};--t:${sobre(c)}`; };
@@ -32,7 +34,7 @@ async function hacer(ruta, cuerpo, ok) {
 }
 
 // ------------------------------------------------------------------ pintar
-const VISTAS = { cuadrante: 'Cuadrante', incidencias: 'Bajas y ausencias', cambios: 'Cambios', fichaje: 'Fichaje y nómina', equipo: 'Equipo', ajustes: 'Ajustes' };
+const VISTAS = { cuadrante: 'Cuadrante', muelles: 'Muelles', incidencias: 'Bajas y ausencias', cambios: 'Cambios', fichaje: 'Fichaje y nómina', equipo: 'Equipo', ajustes: 'Ajustes' };
 function pintar() {
   $('#empresa').textContent = S.empresa;
   const n = { incidencias: S.ofertas.filter((o) => ['aceptada', 'sincandidatos'].includes(o.estado)).length + S.ausencias.filter((a) => a.estado === 'pendiente').length,
@@ -51,9 +53,21 @@ function barra(t, conf, fila = 0) {
   if (y <= x) return '';
   const pend = S.ofertas.some((o) => o.turnoId === t.id && o.estado === 'aceptada'), fuera = a < 0 || a >= 10080;
   const txt = `${E(t.empleadoId).nombre && t.empleadoId ? E(t.empleadoId).nombre : 'Sin asignar'}, ${diaTxt(t.fecha)} de ${t.inicio} a ${t.fin}, ${P(t.puestoId)}${pend ? ', pendiente de aprobar' : ''}`;
-  return `<button class="turno ${t.empleadoId ? '' : 'vacio'} ${conf.has(t.id) ? 'conf' : ''} ${fuera ? 'previo' : ''} ${pend ? 'pend' : ''}" ${fuera ? 'disabled' : ''} data-a="turno" data-id="${t.id}" title="${esc(txt)}" aria-label="${esc(txt)}" style="${estilo(t.tipoId)};left:${pc(x)};width:calc(${pc(y - x)} - 2px);top:${.45 + fila * 2.3}rem">${t.inicio.replace(':00', '')}–${t.fin.replace(':00', '')}<small>${esc(P(t.puestoId).length > 6 ? P(t.puestoId).slice(0, 5) : P(t.puestoId))}</small></button>`;
+  return `<button class="turno ${t.empleadoId ? '' : 'vacio'} ${conf.has(t.id) ? 'conf' : ''} ${fuera ? 'previo' : ''} ${pend ? 'pend' : ''}" ${fuera ? 'disabled' : ''} data-a="turno" data-id="${t.id}" title="${esc(txt)}" aria-label="${esc(txt)}" style="${estilo(t.tipoId)};left:${pc(x)};width:calc(${pc(y - x)} - 2px);top:${.45 + fila * 2.3}rem">${t.inicio.replace(':00', '')}–${t.fin.replace(':00', '')}<small>${esc(PC(t.puestoId))}</small></button>`;
 }
 const PINTA = {
+  muelles() {
+    const dias = [...Array(6)].map((_, i) => mas(semana, i)).concat(S.turnos.some((t) => t.fecha === mas(semana, 6)) ? [mas(semana, 6)] : []);
+    const filas = [...Array(S.muelles)].map((_, k) => {
+      const ps = S.puestos.filter((p) => (p.muelles || []).includes(k + 1)).map((p) => p.id);
+      return `<tr><th scope="row"><b>${k + 1}</b></th>${ps.length ? dias.map((d) => {
+        const ts = S.turnos.filter((t) => t.fecha === d && ps.includes(t.puestoId)).sort((a, b) => (a.inicio < b.inicio ? -1 : 1));
+        return `<td>${ts.map((t) => `<button class="ficha" data-a="turno" data-id="${t.id}" style="${estilo(t.tipoId)}"><b>${t.inicio}</b> ${t.empleadoId ? esc(E(t.empleadoId).nombre) : 'Sin asignar'}</button>`).join('') || (S.festivos.includes(d) ? '<span class="gris fino">Festivo</span>' : '')}</td>`;
+      }).join('') : `<td colspan="${dias.length}" class="gris fino">Sin puesto asignado. Añádelo en Ajustes, Puestos.</td>`}</tr>`;
+    }).join('');
+    return `<div class="fila"><button data-a="semana" data-n="-7" aria-label="Semana anterior">‹</button><button data-a="semana" data-n="7" aria-label="Semana siguiente">›</button><h1 class="crece">${rango(semana)}</h1><label class="fila">Entradas y salidas previstas <input id="volumen" type="number" min="0" value="${S.volumen ?? ''}" style="width:6.5rem;margin:0"></label></div>
+      ${S.muelles ? `<div class="tabla"><table class="muelles"><tr><th>Muelle</th>${dias.map((d) => `<th>${mayus(diaTxt(d))}</th>`).join('')}</tr>${filas}</table></div>` : '<p class="vacio-txt">Indica en Ajustes cuántos muelles tiene el almacén.</p>'}`;
+  },
   cuadrante() {
     const r = S.resumen, malos = S.conflictos.filter((c) => c.nivel === 'bloqueo'), huecos = S.conflictos.filter((c) => c.nivel === 'hueco'), avisos = S.conflictos.filter((c) => c.nivel === 'aviso');
     const conf = new Set(malos.filter((c) => !c.semana).flatMap((c) => c.turnos));
@@ -61,8 +75,8 @@ const PINTA = {
     const sinAsignar = S.turnos.filter((t) => !t.empleadoId).sort((a, b) => abs(a)[0] - abs(b)[0]), carriles = [];
     const libres = sinAsignar.map((t) => { const [a, b] = abs(t); let f = carriles.findIndex((x) => x <= a); if (f < 0) f = carriles.push(0) - 1; carriles[f] = b; return barra(t, conf, f); }).join('');
     const columnas = (e) => dias.map((d, i) => {
-      const aus = e && S.ausencias.some((a) => a.empleadoId === e.id && a.estado === 'aprobada' && a.desde <= d && d <= a.hasta), st = `left:${pc(i * 1440)};width:${pc(1440)}`;
-      return aus ? `<span class="dia fuera" style="${st}" title="Ausente"></span>` : `<button class="dia ${i > 4 ? 'finde' : ''}" style="${st}" ${d < S.hoy ? 'disabled' : ''} data-a="nuevo" data-f="${d}" data-e="${e ? e.id : ''}" aria-label="Añadir turno ${e ? `a ${esc(e.nombre)} ` : ''}el ${diaLargo(d)}"></button>`;
+      const aus = S.festivos.includes(d) || e && S.ausencias.some((a) => a.empleadoId === e.id && a.estado === 'aprobada' && a.desde <= d && d <= a.hasta), st = `left:${pc(i * 1440)};width:${pc(1440)}`;
+      return aus ? `<span class="dia fuera" style="${st}" title="${S.festivos.includes(d) ? 'Festivo' : 'No trabaja'}"></span>` : `<button class="dia ${i > 4 ? 'finde' : ''}" style="${st}" ${d < S.hoy ? 'disabled' : ''} data-a="nuevo" data-f="${d}" data-e="${e ? e.id : ''}" aria-label="Añadir turno ${e ? `a ${esc(e.nombre)} ` : ''}el ${diaLargo(d)}"></button>`;
     }).join('');
     const filas = activos().map((e) => {
       const p = r.personas[e.id] || { min: 0, objetivo: 0, extra: 0 }, mal = malos.some((c) => c.empleadoId === e.id && c.semana);
@@ -73,9 +87,9 @@ const PINTA = {
     return `<div class="fila"><button data-a="semana" data-n="-7" aria-label="Semana anterior">‹</button><button data-a="semana" data-n="7" aria-label="Semana siguiente">›</button>
       <div class="crece"><h1>${rango(semana)}</h1></div><span class="marca ${S.publicada ? 'ok' : 'ojo'}">${S.publicada ? 'Publicado' : 'Borrador'}</span>
       ${S.publicada || pasada ? '' : `${S.turnos.some((t) => t.fecha >= semana && t.fecha <= mas(semana, 6)) ? '<button data-a="vaciar">Vaciar</button><button data-a="generar" data-otra="1">Generar otra propuesta</button><button class="pri" data-a="publicar">Publicar y avisar</button>' : '<button class="pri" data-a="generar">Generar cuadrante</button>'}`}</div>
-      ${nada ? `<div class="vacio-txt pila"><h2>Antes de generar el primer cuadrante</h2><p>1. En Ajustes, define habilidades, puestos y cuántas personas necesitas en cada turno.<br>2. En Equipo, añade a cada persona con sus horas de contrato y habilidades.</p><button data-a="vista" data-v="ajustes">Ir a Ajustes</button></div>` : ''}
+      ${nada ? `<div class="vacio-txt pila"><h2>Antes de generar el primer cuadrante</h2><p>1. En Ajustes, define habilidades, puestos y cuántas personas necesitas en cada turno.<br>2. En Equipo, añade a cada persona con sus horas de contrato y habilidades.</p>${S.empleados.length ? '' : '<p>O carga un archivo de configuración con todo ya preparado.</p><label class="boton">Cargar archivo<input type="file" id="importar" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;min-height:0;height:1px"></label>'}<button data-a="vista" data-v="ajustes">Ir a Ajustes</button></div>` : ''}
       <div class="cifras"><span><b>${r.cubiertos} de ${r.cubiertos + r.faltan}</b> turnos cubiertos</span><span><b>${hh(r.min)}</b> planificadas</span><span><b>${hh(r.extra)}</b> por encima de contrato</span><span><b>${r.coste.toLocaleString('es-ES')} €</b> de coste estimado</span></div>
-      <div class="cuadro"><div class="linea" tabindex="0" aria-label="Cuadrante de la semana"><div class="cab"><div class="quien">Equipo</div><div class="pista">${dias.map((d, i) => `<span class="dia ${d === S.hoy ? 'hoy' : ''}" style="left:${pc(i * 1440)};width:${pc(1440)}">${mayus(diaTxt(d))}</span>`).join('')}</div></div>
+      <div class="cuadro"><div class="linea" tabindex="0" aria-label="Cuadrante de la semana"><div class="cab"><div class="quien">Equipo</div><div class="pista">${dias.map((d, i) => `<span class="dia ${d === S.hoy ? 'hoy' : ''}" style="left:${pc(i * 1440)};width:${pc(1440)}">${mayus(diaTxt(d))}${S.festivos.includes(d) ? ' <span class="gris">Festivo</span>' : ''}</span>`).join('')}</div></div>
       ${sinAsignar.length ? `<div><div class="quien">Sin asignar<small class="mal">${sinAsignar.length} ${sinAsignar.length === 1 ? 'turno' : 'turnos'}</small></div><div class="pista" style="min-height:${carriles.length * 2.3 + .6}rem">${columnas(null)}${libres}</div></div>` : ''}<div>${filas}</div></div>
       <aside class="pila"><div class="fila"><h2 class="crece">Revisión</h2>${[...malos, ...huecos].some((c) => c.solucion) ? '<button class="pri" data-a="resolver-todo">Resolver todo</button>' : ''}</div>
       ${S.conflictos.length ? `<ul class="lista">${[...malos, ...huecos, ...avisos].slice(0, 40).map(conflicto).join('')}</ul>${S.conflictos.length > 40 ? `<p class="gris fino">Y ${S.conflictos.length - 40} más.</p>` : ''}` : S.turnos.length ? '<p class="vacio-txt">Sin conflictos: descansos, horas y cobertura correctos.</p>' : '<p class="vacio-txt">Todavía no hay turnos esta semana.</p>'}</aside></div>`;
@@ -112,16 +126,17 @@ const PINTA = {
     const l = activos();
     return `<div class="fila"><h1 class="crece">Equipo</h1><button class="pri" data-a="persona">Añadir persona</button></div>
       <p class="gris">Cada persona entra en <b>${esc(location.origin)}</b> con su código. No lo compartas: sirve para fichar en su nombre.</p>
-      ${l.length ? `<div class="tabla"><table><tr><th>Nombre</th><th>Habilidades</th><th class="n">Contrato</th><th>Código</th><th>Recibe avisos por</th><th></th></tr>${l.map((e) => `<tr><td><b>${esc(e.nombre)}</b>${e.menor ? ' <span class="marca ojo">Menor de 18</span>' : ''}</td><td>${esc(e.habilidades.join(', '))}</td><td class="n">${e.horasSemana} h</td><td><button class="mini" data-a="copiar" data-v="${e.codigo}" title="Copiar el mensaje de acceso">${e.codigo}</button></td><td class="fino">${[e.pushActivo && 'móvil', e.canales.email && 'email', e.canales.whatsapp && 'WhatsApp'].filter(Boolean).join(', ') || '<span class="gris">Solo dentro de la app</span>'}</td><td class="n"><button class="mini" data-a="persona" data-id="${e.id}">Editar</button></td></tr>`).join('')}</table></div>` : '<p class="vacio-txt">Añade a la primera persona. Define antes las habilidades en Ajustes.</p>'}
+      ${l.length ? `<div class="tabla"><table><tr><th>Nombre</th><th>Puesto habitual</th><th>Habilidades</th><th class="n">Contrato</th><th>Código</th><th>Recibe avisos por</th><th></th></tr>${l.map((e) => `<tr><td><b>${esc(e.nombre)}</b>${e.menor ? ' <span class="marca ojo">Menor de 18</span>' : ''}</td><td>${e.puestoHabitual ? esc(P(e.puestoHabitual)) : ''}${tipo(e.tipoHabitual) ? `<br><span class="fino gris">${esc(tipo(e.tipoHabitual).nombre)}</span>` : ''}</td><td>${esc(e.habilidades.join(', '))}</td><td class="n">${e.horasSemana} h</td><td><button class="mini" data-a="copiar" data-v="${e.codigo}" title="Copiar el mensaje de acceso">${e.codigo}</button></td><td class="fino">${[e.pushActivo && 'móvil', e.canales.email && 'email', e.canales.whatsapp && 'WhatsApp'].filter(Boolean).join(', ') || '<span class="gris">Solo dentro de la app</span>'}</td><td class="n"><button class="mini" data-a="persona" data-id="${e.id}">Editar</button></td></tr>`).join('')}</table></div>` : '<p class="vacio-txt">Añade a la primera persona. Define antes las habilidades en Ajustes.</p>'}
       ${S.envios.length ? `<h2>Últimos avisos enviados</h2><div class="tabla"><table class="fino"><tr><th>Hora</th><th>Persona</th><th>Aviso</th><th>Móvil</th><th>Email</th><th>WhatsApp</th></tr>${S.envios.slice(0, 15).map((a) => `<tr><td>${corta(fechaTs(a.ts))} ${hora(a.ts)}</td><td>${esc(E(a.empleadoId).nombre)}</td><td>${esc(a.titulo)}</td>${['push', 'email', 'whatsapp'].map((k) => `<td>${esc(a.canales[k] || 'enviando')}</td>`).join('')}</tr>`).join('')}</table></div>` : ''}`;
   },
   ajustes() {
     const r = S.reglas, num = (k, t, a, z, paso = 1) => `<label>${t}<input type="number" name="r_${k}" value="${r[k]}" min="${a}" max="${z}" step="${paso}" required></label>`;
     return `<form id="ajustes" class="pila"><div class="fila"><h1 class="crece">Ajustes</h1><button class="pri">Guardar ajustes</button></div>
       <label style="max-width:24rem">Nombre de la empresa o centro<input name="empresa" value="${esc(S.empresa)}" maxlength="60"></label>
+      <div class="campos" style="max-width:40rem"><label>Número de muelles<input type="number" name="muelles" min="0" max="200" value="${S.muelles}" required></label><label>Festivos (dd/mm/aaaa, separados por comas)<input name="festivos" value="${S.festivos.map((f) => f.split('-').reverse().join('/')).join(', ')}"></label></div>
       <label style="max-width:40rem">Habilidades y carnés, separados por comas<input name="habilidades" value="${esc(S.habilidades.join(', '))}" placeholder="Carretilla, Preparación, ADR"></label>
       <h2>Turnos</h2><div class="tabla"><table class="matriz" id="tTipos"><tr><th>Nombre</th><th>Entrada</th><th>Salida</th><th>Pausa (min)</th><th>Color</th><th></th></tr>${S.tipos.map(filaTipo).join('')}</table></div><button type="button" data-a="mas-tipo">Añadir turno</button>
-      <h2>Puestos</h2><p class="gris fino">Marca las habilidades que exige cada puesto. Si añades habilidades, guarda para verlas aquí.</p><div class="tabla"><table id="tPuestos"><tr><th>Puesto</th><th>Exige</th><th></th></tr>${S.puestos.map(filaPuesto).join('')}</table></div><button type="button" data-a="mas-puesto">Añadir puesto</button>
+      <h2>Puestos</h2><p class="gris fino">Marca las habilidades que exige cada puesto. Si añades habilidades, guarda para verlas aquí.</p><div class="tabla"><table id="tPuestos"><tr><th>Puesto</th><th>Muelles</th><th>Exige</th><th></th></tr>${S.puestos.map(filaPuesto).join('')}</table></div><button type="button" data-a="mas-puesto">Añadir puesto</button>
       <h2>Personas necesarias</h2>${S.puestos.length && S.tipos.length ? `<div class="tabla"><table class="matriz" id="tCob"><tr><th>Puesto y turno</th>${DIAS.map((d) => `<th>${mayus(d)}</th>`).join('')}</tr>${S.puestos.flatMap((p) => S.tipos.map((t) => { const c = S.cobertura.find((x) => x.puestoId === p.id && x.tipoId === t.id); return `<tr data-p="${esc(p.id)}" data-t="${esc(t.id)}"><td><span class="punto" style="--c:${t.color}"></span> ${esc(p.nombre)}, ${esc(t.nombre.toLowerCase())}</td>${DIAS.map((d, i) => `<td><input type="number" min="0" max="50" value="${c ? c.minimo[i] : 0}" aria-label="${esc(p.nombre)}, ${esc(t.nombre)}, ${DIAS_L[i]}"></td>`).join('')}</tr>`; })).join('')}</table></div>` : '<p class="vacio-txt">Guarda al menos un turno y un puesto para indicar la cobertura.</p>'}
       <h2>Convenio y descansos</h2><p class="gris fino">Los valores iniciales son los mínimos del Estatuto de los Trabajadores. Ajusta los que mejore tu convenio; no se admiten valores menos protectores en descansos, extras y vacaciones.</p>
       <div class="campos">${num('jornadaCompleta', 'Jornada completa (h/semana)', 1, 40, .25)}${num('maxSemana', 'Máximo semanal con extras (h)', 1, 60)}${num('maxDia', 'Máximo diario (h)', 1, 12, .25)}${num('descansoJornadas', 'Descanso entre jornadas (h)', 12, 24)}${num('descansoSemanal', 'Descanso semanal seguido (h)', 36, 96)}${num('horasAnuales', 'Horas anuales del convenio', 1, 1826)}${num('maxExtraAnual', 'Horas extra al año', 0, 80)}${num('semanasNoche', 'Semanas seguidas de noche', 1, 2)}${num('pausaMin', 'Pausa mínima (min)', 15, 120)}${num('recargoExtra', 'Coste de la hora extra (×)', 1, 5, .05)}${num('vacaciones', 'Vacaciones (días naturales)', 30, 60)}${num('margenFichaje', 'Cortesía al fichar (min)', 0, 60)}${num('candidatosOferta', 'Personas por oferta', 1, 20)}</div>
@@ -130,7 +145,7 @@ const PINTA = {
   },
 };
 const filaTipo = (t) => `<tr data-id="${esc(t.id || '')}"><td><input name="n" value="${esc(t.nombre || '')}" aria-label="Nombre" style="width:9rem;text-align:left" required></td><td><input name="i" type="time" value="${t.inicio || '06:00'}" aria-label="Entrada" style="width:7rem" required></td><td><input name="f" type="time" value="${t.fin || '14:00'}" aria-label="Salida" style="width:7rem" required></td><td><input name="p" type="number" min="0" max="240" value="${t.pausa ?? 15}" aria-label="Pausa en minutos"></td><td><input name="c" type="color" value="${t.color || '#3c8d7a'}" aria-label="Color"></td><td><button type="button" class="mini mal" data-a="quitar-fila">Quitar</button></td></tr>`;
-const filaPuesto = (p) => `<tr data-id="${esc(p.id || '')}"><td><input name="n" value="${esc(p.nombre || '')}" aria-label="Nombre del puesto" style="min-width:9rem" required></td><td><div class="fila">${S.habilidades.map((h) => `<label class="casilla"><input type="checkbox" value="${esc(h)}" ${(p.habilidades || []).includes(h) ? 'checked' : ''}> ${esc(h)}</label>`).join('') || '<span class="gris fino">Sin habilidades definidas</span>'}</div></td><td><button type="button" class="mini mal" data-a="quitar-fila">Quitar</button></td></tr>`;
+const filaPuesto = (p) => `<tr data-id="${esc(p.id || '')}"><td><input name="n" value="${esc(p.nombre || '')}" aria-label="Nombre del puesto" style="min-width:9rem" required></td><td><input name="m" value="${(p.muelles || []).join(', ')}" aria-label="Números de muelle" placeholder="7, 8" style="width:6rem"></td><td><div class="fila">${S.habilidades.map((h) => `<label class="casilla"><input type="checkbox" value="${esc(h)}" ${(p.habilidades || []).includes(h) ? 'checked' : ''}> ${esc(h)}</label>`).join('') || '<span class="gris fino">Sin habilidades definidas</span>'}</div></td><td><button type="button" class="mini mal" data-a="quitar-fila">Quitar</button></td></tr>`;
 function conflicto(c) {
   const s = c.solucion, m = { bloqueo: ['mal', 'Conflicto'], hueco: ['ojo', 'Hueco'], aviso: ['', 'Aviso'] }[c.nivel];
   return `<li class="pila"><div><span class="marca ${m[0]}">${m[1]}</span> ${c.empleadoId ? `<b>${esc(E(c.empleadoId).nombre)}.</b> ` : ''}${esc(c.texto)}</div>${c.detalle ? `<p class="fino gris">${esc(c.detalle)}</p>` : ''}
@@ -168,13 +183,14 @@ function dlgPersona(e) {
     <div class="campos"><label>Nombre y apellidos<input name="nombre" value="${esc(e.nombre)}" required maxlength="80"></label><label>Código de nómina (opcional)<input name="numero" value="${esc(e.numero || '')}" maxlength="20"></label></div>
     <div class="campos"><label>Contrato (h/semana)<input type="number" name="horasSemana" min="1" max="${S.reglas.jornadaCompleta}" step="0.25" value="${e.horasSemana}" required></label><label>Complementarias pactadas (h/semana)<input type="number" name="complementarias" min="0" max="30" step="0.25" value="${e.complementarias || 0}"></label><label>Coste por hora (€)<input type="number" name="costeHora" min="0" max="500" step="0.01" value="${e.costeHora || ''}"></label></div>
     <div class="campos"><label>Email (opcional)<input type="email" name="email" value="${esc(e.email || '')}"></label><label>Móvil (opcional)<input type="tel" name="telefono" value="${esc(e.telefono || '')}"></label></div>
+    <div class="campos"><label>Puesto habitual<select name="puestoHabitual"><option value="">Sin fijar</option>${S.puestos.map((p) => `<option value="${esc(p.id)}" ${p.id === e.puestoHabitual ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}</select></label><label>Turno habitual<select name="tipoHabitual"><option value="">Sin fijar</option>${S.tipos.map((t) => `<option value="${esc(t.id)}" ${t.id === e.tipoHabitual ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('')}</select></label></div>
     <div><h3>Habilidades</h3><div class="fila">${S.habilidades.map((h) => `<label class="casilla"><input type="checkbox" name="hab" value="${esc(h)}" ${e.habilidades.includes(h) ? 'checked' : ''}> ${esc(h)}</label>`).join('') || '<span class="gris fino">Defínelas en Ajustes</span>'}</div></div>
     <div><h3>No puede trabajar</h3><div class="tabla"><table class="matriz"><tr><th></th>${DIAS.map((d) => `<th>${mayus(d)}</th>`).join('')}</tr>${S.tipos.map((t) => `<tr><td>${esc(t.nombre)}</td>${DIAS.map((d, i) => `<td><input type="checkbox" name="nd" value="${i}|${esc(t.id)}" ${((e.noDisponible || {})[i] || []).includes(t.id) ? 'checked' : ''} aria-label="No puede ${DIAS_L[i]}, ${esc(t.nombre)}"></td>`).join('')}</tr>`).join('')}</table></div></div>
     <label class="casilla"><input type="checkbox" name="menor" ${e.menor ? 'checked' : ''}> Es menor de 18 años (sin noches ni horas extra)</label><label class="casilla"><input type="checkbox" name="nocheVoluntaria" ${e.nocheVoluntaria ? 'checked' : ''}> Turno fijo de noche voluntario</label>
     <div class="fila"><button class="pri">Guardar</button>${n ? '' : `<button type="button" data-a="nuevo-codigo" data-id="${e.id}">Cambiar código</button><button type="button" class="mal" data-a="desactivar" data-id="${e.id}">Quitar del equipo</button>`}${cerrar}</div></form>`);
 }
 function dlgAusencia() {
-  abrir(`<form id="fAus" class="pila"><h2>Registrar ausencia</h2><label>Persona<select name="empleadoId" required>${activos().map((e) => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select></label><label>Tipo<select name="tipo"><option value="baja">Baja</option><option value="falta">Falta</option><option value="permiso">Permiso</option><option value="vacaciones">Vacaciones</option></select></label>
+  abrir(`<form id="fAus" class="pila"><h2>Registrar ausencia</h2><label>Persona<select name="empleadoId" required>${activos().map((e) => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select></label><label>Tipo<select name="tipo"><option value="baja">Baja</option><option value="falta">Falta</option><option value="permiso">Permiso</option><option value="vacaciones">Vacaciones</option><option value="libre">No trabaja (sin especificar)</option></select></label>
     <div class="campos"><label>Desde<input type="date" name="desde" value="${S.hoy}" required></label><label>Hasta<input type="date" name="hasta" value="${S.hoy}" required></label></div><p class="fino gris">Sus turnos quedan libres. Los ya publicados se ofrecen al momento a quien mejor encaja. No anotes diagnósticos ni datos de salud.</p><div class="fila"><button class="pri">Registrar y buscar sustituto</button>${cerrar}</div></form>`);
 }
 const local = (ts) => (ts ? `${fechaTs(ts)}T${hora(ts)}` : '');
@@ -226,9 +242,11 @@ document.addEventListener('input', (ev) => { if (ev.target.closest('#ajustes')) 
 document.addEventListener('change', async (ev) => {
   const x = ev.target, f = x.closest('#fTurno');
   if (x.id === 'mes' && x.value) { mesF = x.value; try { await cargar(); } catch (e) { decir(e.message, true); } }
+  if (x.id === 'volumen') hacer('volumen', { semana, cantidad: x.value }, 'Cantidad guardada');
+  if (x.id === 'importar' && x.files[0]) { try { await hacer('importar', JSON.parse(await x.files[0].text()), (r) => `Cargadas ${r.empleados} personas y ${r.turnos} turnos. Revisa y publica`); } catch { decir('El archivo no es una configuración válida', true); } x.value = ''; }
   if (f) {
     if (x.name === 'tipoId' && tipo(x.value)) { const t = tipo(x.value); f.elements.inicio.value = t.inicio; f.elements.fin.value = t.fin; f.elements.pausa.value = t.pausa; }
-    if (x.name === 'inicio' || x.name === 'fin') f.elements.tipoId.value = (S.tipos.find((t) => t.inicio === f.elements.inicio.value && t.fin === f.elements.fin.value) || { id: '' }).id;
+    if (x.name === 'inicio' || x.name === 'fin') { const k = S.tipos.find((t) => t.inicio === f.elements.inicio.value && t.fin === f.elements.fin.value); if (k) f.elements.tipoId.value = k.id; } // si no coincide, sigue siendo el mismo turno con otra hora
     if (x.name !== 'empleadoId') verCandidatos();
   }
 });
@@ -245,9 +263,9 @@ document.addEventListener('submit', async (ev) => {
   } else if (f.id === 'ajustes') {
     const reglas = {}; for (const i of $$('[name^=r_]', f)) reglas[i.name.slice(2)] = i.type === 'checkbox' ? i.checked : Number(i.value);
     const v = (tr, n) => $(`[name=${n}]`, tr).value;
-    const c = { empresa: d.empresa, habilidades: d.habilidades.split(','), reglas,
+    const c = { empresa: d.empresa, muelles: d.muelles, festivos: d.festivos.split(/[,;\s]+/).filter(Boolean).map((x) => { const [a, m, y] = x.split('/'); return `${y}-${pad(m)}-${pad(a)}`; }), habilidades: d.habilidades.split(','), reglas,
       tipos: $$('#tTipos tr[data-id]').map((tr) => ({ id: tr.dataset.id, nombre: v(tr, 'n'), inicio: v(tr, 'i'), fin: v(tr, 'f'), pausa: v(tr, 'p'), color: v(tr, 'c') })),
-      puestos: $$('#tPuestos tr[data-id]').map((tr) => ({ id: tr.dataset.id, nombre: v(tr, 'n'), habilidades: $$('input:checked', tr).map((x) => x.value) })) };
+      puestos: $$('#tPuestos tr[data-id]').map((tr) => ({ id: tr.dataset.id, nombre: v(tr, 'n'), muelles: v(tr, 'm').split(/[\s,;-]+/).filter(Boolean), habilidades: $$('input:checked', tr).map((x) => x.value) })) };
     if ($('#tCob')) c.cobertura = $$('#tCob tr[data-p]').map((tr) => ({ puestoId: tr.dataset.p, tipoId: tr.dataset.t, minimo: $$('input', tr).map((i) => Number(i.value)) }));
     delete f.dataset.tocado; if (!await hacer('ajustes', c, 'Ajustes guardados')) tocar();
   }

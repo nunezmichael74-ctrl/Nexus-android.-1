@@ -32,6 +32,17 @@ La demo guarda sus datos aparte, en `data/demo`; bórrela para empezar de cero. 
 **Sobre la «IA»**: es un motor de optimización con restricciones (`lib/motor.js`), no un modelo de lenguaje. Para
 cumplir la ley es lo adecuado: aplica las reglas siempre igual, explica cada decisión y no envía datos a terceros.
 
+## Configuración de 14 muelles
+
+Una instalación nueva arranca con `plantillas/almacen-14-muelles.json`: puestos en los muelles 5-6, 7-8, 9, 12-13 y 14, con una persona de mañana y otra de tarde de lunes a viernes. Con `PLANTILLA=vacia` arranca sin puestos.
+
+- **Muelles**: vista semanal por muelle, con las entradas y salidas previstas. Los muelles de cada puesto se indican en Ajustes.
+- **Puesto y turno habituales** de cada persona (en Equipo): el generador los respeta y solo pone a otra persona si falta la titular.
+- **Festivos** (en Ajustes): no se planifican turnos y descuentan horas de la semana.
+- **Cargar archivo**: con la app sin equipo ni turnos, el panel admite un JSON con `empleados`, `ausencias`, `turnos` y `volumenes`. Contiene datos personales: no lo subas al repositorio.
+
+Las horas de salida de la plantilla son un supuesto de 8 horas por turno. Revísalas en Ajustes.
+
 ## Reglas aplicadas
 
 Valores iniciales, del Estatuto de los Trabajadores (RDL 2/2015). En **Ajustes** se adaptan al convenio.

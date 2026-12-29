@@ -81,15 +81,15 @@ function contexto(estado) {
     empleados: estado.empleados.filter((e) => e.activo !== false),
     puestos: new Map(estado.puestos.map((p) => [p.id, p])),
     tipos: estado.tipos, cobertura: estado.cobertura, turnos: estado.turnos,
-    ausencias, porEmpleado,
+    ausencias, porEmpleado, festivos: new Set(estado.festivos || []),
   };
 }
 const ausente = (ctx, empId, dia) => (ctx.ausencias.get(empId) || []).some((a) => a.de <= dia && dia <= a.a);
 
-/** Horas de contrato que tocan esa semana, descontando días de ausencia (sobre 5 laborables). */
+/** Horas de contrato que tocan esa semana, descontando ausencias y festivos (sobre 5 laborables). */
 function objetivo(ctx, e, lunes) {
   let d = 0;
-  for (let i = 0; i < 7; i++) if (ausente(ctx, e.id, lunes + i)) d++;
+  for (let i = 0; i < 7; i++) if (ausente(ctx, e.id, lunes + i) || (i < 5 && ctx.festivos.has(fechaDe(lunes + i)))) d++;
   return e.horasSemana * 60 * (5 - Math.min(5, d)) / 5;
 }
 
@@ -128,6 +128,7 @@ function revisar(ctx, e, turnos, foco, rapido) {
   for (const { t, x } of cerca) {
     if (!mirar(x.lunes)) continue;
     if (!rapido) for (const m of impedimentosFijos(ctx, e, t)) add('bloqueo', m.code, t.id, `${m.texto}, ${etiqueta(t)}`, [t.id]);
+    if (!rapido && ctx.festivos.has(t.fecha)) add('aviso', 'festivo', t.id, `Trabaja en festivo, ${etiqueta(t)}`, [t.id]);
     const dur = x.fin - x.ini, pausa = t.pausa || 0;
     if (!rapido && ((dur > 360 && pausa < r.pausaMin) || (e.menor && dur > 270 && pausa < 30)))
       add('aviso', 'pausa', t.id, `Turno sin pausa suficiente (${e.menor ? 'menores: 30 min si pasa de 4 h 30' : `${r.pausaMin} min si pasa de 6 h`}, art. 34.4 ET), ${etiqueta(t)}`, [t.id]);
@@ -228,6 +229,9 @@ const bloqueos = (vs) => vs.filter((v) => v.nivel === 'bloqueo');
 const minSemana = (ctx, empId, lunes, sin) => (ctx.porEmpleado.get(empId) || [])
   .reduce((s, t) => { const x = info(t, ctx.r); return s + (x.lunes === lunes && t.id !== sin ? x.min : 0); }, 0);
 
+/** ¿Es el puesto (y el turno, si lo tiene fijado) en que trabaja normalmente? */
+const habitual = (e, t) => !!e.puestoHabitual && e.puestoHabitual === t.puestoId && (!e.tipoHabitual || e.tipoHabitual === t.tipoId);
+
 // ------------------------------------------------------------------ candidatos
 /** Ordena a quienes pueden hacer un turno y explica por qué se descarta al resto. */
 function candidatos(ctx, turno, excluir = []) {
@@ -253,6 +257,7 @@ function candidatos(ctx, turno, excluir = []) {
     const desc = Math.min(antes, despues);
     if (desc < 16 * 60) puntos -= 6;
     motivos.push(desc > 48 * 60 ? 'Más de 48 h de descanso' : `${horas(desc)} de descanso`);
+    if (habitual(e, turno)) { puntos += 15; motivos.push('Es su puesto habitual'); }
     puntos -= (e.costeHora || 0) * 0.3; // a igualdad de lo demás, el turno más barato
     aptos.push({ empleadoId: e.id, puntos: Math.round(puntos), motivos, extra });
   }
@@ -280,7 +285,7 @@ function faltantes(ctx, lunes, existentes, desde) {
     if (!tipo || !ctx.puestos.has(c.puestoId)) continue;
     for (let d = 0; d < 7; d++) {
       const fecha = fechaDe(l + d);
-      if (desde && fecha < desde) continue;
+      if ((desde && fecha < desde) || ctx.festivos.has(fecha)) continue;
       const hay = existentes.filter((t) => t.fecha === fecha && t.puestoId === c.puestoId && t.tipoId === c.tipoId).length;
       for (let k = hay; k < (c.minimo[d] || 0); k++)
         out.push({ fecha, tipoId: c.tipoId, puestoId: c.puestoId, inicio: tipo.inicio, fin: tipo.fin, pausa: tipo.pausa, empleadoId: null });
@@ -303,6 +308,8 @@ function generar(ctx, lunes, fijos, { desde, semilla = 7, iteraciones = 45000, m
   const suyos = new Map(ctx.empleados.map((e) => [e.id, (ctx.porEmpleado.get(e.id) || []).filter((t) => info(t, r).lunes !== l || idsFijos.has(t.id))]));
   const emp = new Map(ctx.empleados.map((e) => [e.id, e]));
   const pueden = huecos.map((h) => ctx.empleados.filter((e) => !impedimentosFijos(ctx, e, h).length).map((e) => e.id));
+  // Quien tiene un hueco como puesto habitual va antes que el resto, aunque a otros les falten horas
+  const titulares = huecos.map((h) => new Set(ctx.empleados.filter((e) => habitual(e, h)).map((e) => e.id)));
   const fijoSemana = new Map(ctx.empleados.map((e) => [e.id, suyos.get(e.id).filter((t) => info(t, r).lunes === l)]));
   const metas = new Map(ctx.empleados.map((e) => [e.id, objetivo(ctx, e, l)]));
   const asig = new Map(ctx.empleados.map((e) => [e.id, []])); // empleado -> índices de hueco
@@ -319,10 +326,12 @@ function generar(ctx, lunes, fijos, { desde, semilla = 7, iteraciones = 45000, m
     let m = 0, noches = 0, finde = 0; const porDia = {};
     for (const t of ts) { const x = info(t, r); m += x.min; if (x.esNoche) noches++; if (diaSemana(x.dia) > 4) finde++; porDia[diaSemana(x.dia)] = t; }
     const h = m / 60, extra = Math.max(0, h - e.horasSemana), falta = Math.max(0, metas.get(id) / 60 - h);
+    let ajenos = 0;
+    for (const i of asig.get(id)) if (titulares[i].size && !titulares[i].has(id)) ajenos++;
     let cambios = 0, sueltos = 0;
     for (let d = 0; d < 6; d++) if (porDia[d] && porDia[d + 1] && porDia[d].inicio !== porDia[d + 1].inicio) cambios++;
     for (let d = 1; d < 6; d++) if (!porDia[d] && porDia[d - 1] && porDia[d + 1]) sueltos++; // libranzas de un solo día
-    return extra * (e.costeHora || 12) * r.recargoExtra + falta * falta * 0.35 + noches * noches * 0.4 + finde * finde * 1.2 + cambios * 3 + sueltos * 2;
+    return extra * (e.costeHora || 12) * r.recargoExtra + falta * falta * 0.35 + noches * noches * 0.4 + finde * finde * 1.2 + cambios * 3 + sueltos * 2 + ajenos * 300;
   };
   const poner = (i, id) => { quien[i] = id; asig.get(id).push(i); };
   const quitar = (i) => { const a = asig.get(quien[i]); a.splice(a.indexOf(i), 1); quien[i] = null; };
@@ -346,7 +355,7 @@ function generar(ctx, lunes, fijos, { desde, semilla = 7, iteraciones = 45000, m
   const restaura = (q) => { for (const a of asig.values()) a.length = 0; q.forEach((id, i) => { quien[i] = id; if (id) asig.get(id).push(i); }); };
   for (let n = 0; n < iteraciones && huecos.length && Date.now() - t0 < maxMs; n++) {
     // Rondas de 9000 pasos; si la mejor propuesta ya no tiene huecos, no hace falta otra
-    if (n && n % 9000 === 0 && mejor < 1e4) break;
+    if (n && n % 9000 === 0 && copia.every(Boolean)) break;
     const temp = 6 * (1 - (n % 9000) / 9000) + 0.01;
     const vacios = []; quien.forEach((q, i) => { if (!q && pueden[i].length) vacios.push(i); });
     if (vacios.length && n % 3 === 0) {
@@ -413,7 +422,7 @@ function conflictos(ctx, lunes, { desde, soluciones = true } = {}) {
     const suyos = ctx.porEmpleado.get(e.id) || [];
     for (const v of revisar(ctx, e, suyos, [l])) {
       const c = { ...v, id: v.key, solucion: null };
-      if (soluciones && v.code !== 'pausa' && v.code !== 'nocturno' && v.code !== 'anual') {
+      if (soluciones && v.code !== 'pausa' && v.code !== 'nocturno' && v.code !== 'anual' && v.code !== 'festivo') {
         let suelto = null;
         for (const id of [...v.turnos].reverse()) {
           const t = porId.get(id);

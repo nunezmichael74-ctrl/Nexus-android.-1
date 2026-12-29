@@ -6,7 +6,7 @@ const { execFileSync } = require('child_process');
 const ece = require('http_ece');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'turnos-'));
-Object.assign(process.env, { DATA_DIR: dir, ADMIN_PIN: '987654', PUSH_ALLOW_ANY: '1', NODE_TLS_REJECT_UNAUTHORIZED: '0', TZ: 'Europe/Madrid', EMAIL_FROM: 'turnos@ejemplo.es', WHATSAPP_TOKEN: 'tok', WHATSAPP_PHONE_ID: '555', WHATSAPP_TEMPLATE: 'aviso_turno' });
+Object.assign(process.env, { DATA_DIR: dir, PLANTILLA: 'vacia', ADMIN_PIN: '987654', PUSH_ALLOW_ANY: '1', NODE_TLS_REJECT_UNAUTHORIZED: '0', TZ: 'Europe/Madrid', EMAIL_FROM: 'turnos@ejemplo.es', WHATSAPP_TOKEN: 'tok', WHATSAPP_PHONE_ID: '555', WHATSAPP_TEMPLATE: 'aviso_turno' });
 execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=localhost', '-days', '1', '-keyout', path.join(dir, 'k.pem'), '-out', path.join(dir, 'c.pem')], { stdio: 'ignore' });
 
 const pushes = [], correos = [], whats = [];
@@ -49,7 +49,7 @@ test('acceso: PIN, bloqueo tras 6 fallos y rutas protegidas', async () => {
 });
 
 test('ajustes: no se puede configurar por debajo del mínimo legal', async () => {
-  await ok('panel/ajustes', { empresa: 'Test', habilidades: ['C'], puestos: [{ id: 'p', nombre: 'Picking', habilidades: [] }], cobertura: [{ puestoId: 'p', tipoId: 'M', minimo: [1, 1, 1, 1, 1, 0, 0] }] });
+  await ok('panel/ajustes', { empresa: 'Test', habilidades: ['C'], tipos: [{ id: 'M', nombre: 'Mañana', inicio: '06:00', fin: '14:00', pausa: 15 }], puestos: [{ id: 'p', nombre: 'Picking', habilidades: [] }], cobertura: [{ puestoId: 'p', tipoId: 'M', minimo: [1, 1, 1, 1, 1, 0, 0] }] });
   assert.equal((await pide('panel/ajustes', { empresa: 'Otra', reglas: { descansoJornadas: 8 } })).s, 400);
   assert.equal((await est()).empresa, 'Test'); // la acción fallida no deja nada a medias
   for (const nombre of ['Ana', 'Bea', 'Ciro']) await ok('panel/empleados', { nombre, horasSemana: 40, costeHora: 12, email: `${nombre.toLowerCase()}@ejemplo.es`, telefono: '600 111 222' });

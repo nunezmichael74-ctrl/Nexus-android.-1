@@ -29,11 +29,11 @@ const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const nuevoCodigo = () => Array.from({ length: 10 }, () => ALFABETO[crypto.randomInt(ALFABETO.length)]).join('');
 
 // ---------------------------------------------------------------- estado
-const VACIO = { empresa: 'Mi empresa', reglas: {}, habilidades: [], tipos: [], puestos: [], cobertura: [], empleados: [], turnos: [], semanas: {}, ausencias: [], ofertas: [], cambios: [], avisos: [] };
+const VACIO = { empresa: 'Mi empresa', reglas: {}, habilidades: [], tipos: [], puestos: [], cobertura: [], empleados: [], turnos: [], semanas: {}, ausencias: [], ofertas: [], cambios: [], avisos: [], muelles: 14, festivos: [], volumenes: {} };
 let estado;
 if (fs.existsSync(FICHERO)) estado = { ...structuredClone(VACIO), ...JSON.parse(fs.readFileSync(FICHERO, 'utf8')) }; // si está dañado, mejor no arrancar que perder datos
 else estado = { ...structuredClone(VACIO), ...(process.env.DEMO ? require('./lib/demo')(nuevoCodigo) : {
-  tipos: [{ id: 'M', nombre: 'Mañana', inicio: '06:00', fin: '14:00', pausa: 15, color: '#f5bd1f' }, { id: 'T', nombre: 'Tarde', inicio: '14:00', fin: '22:00', pausa: 15, color: '#e2703a' }, { id: 'N', nombre: 'Noche', inicio: '22:00', fin: '06:00', pausa: 15, color: '#2f4b9b' }],
+...(process.env.PLANTILLA === 'vacia' ? {} : require('./plantillas/almacen-14-muelles.json')),
 }) };
 const registro = new F.Registro(path.join(DATA_DIR, 'fichajes.jsonl'));
 const canales = crearCanales(DATA_DIR);
@@ -148,7 +148,7 @@ function aplicarAusencia(a) {
     const c = o.candidatos.find((x) => x.empleadoId === a.empleadoId && x.estado === 'enviada');
     if (c && t.fecha >= a.desde && t.fecha <= a.hasta) { c.estado = 'cerrada'; if (!o.candidatos.some((x) => x.estado === 'enviada')) ampliarOferta(o); }
   }
-  const motivo = { vacaciones: 'Vacaciones', baja: 'Baja', permiso: 'Permiso', falta: 'Ausencia' }[a.tipo];
+  const motivo = { vacaciones: 'Vacaciones', baja: 'Baja', permiso: 'Permiso', falta: 'Ausencia', libre: 'Día sin trabajar' }[a.tipo];
   for (const t of libres) if (publicada(t)) crearOferta(t, `${motivo} de ${nombre(a.empleadoId)}`, [a.empleadoId]);
   return libres.length;
 }
@@ -206,13 +206,15 @@ function datosEmpleado(b, previo = {}) {
   e.costeHora = numero(b.costeHora || 0, 0, 500, 'Coste por hora');
   e.habilidades = (Array.isArray(b.habilidades) ? b.habilidades : []).filter((h) => estado.habilidades.includes(h));
   e.menor = !!b.menor; e.nocheVoluntaria = !!b.nocheVoluntaria;
+  e.puestoHabitual = estado.puestos.some((p) => p.id === b.puestoHabitual) ? b.puestoHabitual : null;
+  e.tipoHabitual = estado.tipos.some((t) => t.id === b.tipoHabitual) ? b.tipoHabitual : null;
   e.noDisponible = {};
   for (let d = 0; d < 7; d++) { const v = b.noDisponible && b.noDisponible[d]; if (Array.isArray(v)) { const ok = v.filter((x) => estado.tipos.some((t) => t.id === x)); if (ok.length) e.noDisponible[d] = ok; } }
   return e;
 }
 function nuevaAusencia(empId, b, est) {
   exigir(emp(empId), 'No existe esa persona', 404);
-  exigir(['vacaciones', 'baja', 'permiso', 'falta'].includes(b.tipo), 'Tipo de ausencia no válido');
+  exigir(['vacaciones', 'baja', 'permiso', 'falta', 'libre'].includes(b.tipo), 'Tipo de ausencia no válido');
   const a = { id: nuevoId(), empleadoId: empId, tipo: b.tipo, desde: fecha(b.desde), hasta: fecha(b.hasta), nota: texto(b.nota, 200), estado: est, creada: ahora() };
   exigir(a.desde <= a.hasta, 'La fecha final es anterior a la inicial');
   exigir(M.numDia(a.hasta) - M.numDia(a.desde) <= 550, 'El periodo es demasiado largo');
@@ -226,6 +228,8 @@ const diasVacaciones = (empId, anio) => estado.ausencias.filter((a) => a.emplead
 function guardarAjustes(b) {
   const lista = (v, max) => { exigir(Array.isArray(v) && v.length <= max, 'Datos no válidos'); return v; };
   if (b.empresa !== undefined) estado.empresa = texto(b.empresa, 60) || estado.empresa;
+  if (b.muelles !== undefined) estado.muelles = Math.round(numero(b.muelles, 0, 200, 'Número de muelles'));
+  if (b.festivos) estado.festivos = [...new Set(lista(b.festivos, 400).map(fecha))].sort();
   if (b.habilidades) {
     estado.habilidades = [...new Set(lista(b.habilidades, 60).map((h) => texto(h, 40)).filter(Boolean))];
     for (const x of [...estado.empleados, ...estado.puestos]) x.habilidades = x.habilidades.filter((h) => estado.habilidades.includes(h));
@@ -237,7 +241,7 @@ function guardarAjustes(b) {
     estado.tipos = n;
   }
   if (b.puestos) {
-    const n = lista(b.puestos, 60).map((p) => ({ id: texto(p.id, 12) || nuevoId(), nombre: texto(p.nombre, 40), habilidades: (p.habilidades || []).filter((h) => estado.habilidades.includes(h)) }));
+    const n = lista(b.puestos, 60).map((p) => ({ id: texto(p.id, 12) || nuevoId(), nombre: texto(p.nombre, 40), muelles: [...new Set((Array.isArray(p.muelles) ? p.muelles : []).map((m) => Math.round(numero(m, 1, estado.muelles, 'Muelle'))))].sort((x, y) => x - y), habilidades: (p.habilidades || []).filter((h) => estado.habilidades.includes(h)) }));
     exigir(n.every((p) => p.nombre), 'Cada puesto necesita un nombre');
     exigir(new Set(n.map((p) => p.id)).size === n.length, 'Puestos repetidos');
     estado.puestos = n;
@@ -261,6 +265,7 @@ function vistaPanel(sem) {
   const anio = sem.slice(0, 4);
   return {
     version, hoy: hoy(), ahora: ahora(), semana: sem, publicada: estado.semanas[sem] || null, empresa: estado.empresa, reglas: reglas(),
+    muelles: estado.muelles, festivos: estado.festivos, volumen: estado.volumenes[sem] || null,
     habilidades: estado.habilidades, tipos: estado.tipos, puestos: estado.puestos, cobertura: estado.cobertura,
     empleados: estado.empleados.map((e) => ({ ...sinSecretos(e), vacaciones: diasVacaciones(e.id, anio) })),
     turnos: estado.turnos.filter((t) => dentro(t, l - 1, l + 7)),
@@ -283,7 +288,7 @@ function vistaEmpleado(e) {
   return {
     version, hoy: hoy(), ahora: ahora(), empresa: estado.empresa, clavePush: canales.clavePublica, canalesServidor: canales.disponibles,
     yo: { id: e.id, nombre: e.nombre, email: e.email, telefono: e.telefono, horasSemana: e.horasSemana, canales: e.canales, pushActivo: !!e.push, vacaciones: diasVacaciones(e.id, hoy().slice(0, 4)), vacacionesTotal: r.vacaciones },
-    tipos: estado.tipos.map(({ id, nombre: n, color }) => ({ id, nombre: n, color })),
+    festivos: estado.festivos, tipos: estado.tipos.map(({ id, nombre: n, color }) => ({ id, nombre: n, color })),
     semanas: Object.keys(estado.semanas).filter((x) => x >= M.sumaDias(desde, -6) && x <= hasta),
     turnos: visibles.filter((t) => t.empleadoId === e.id).map(limpio).sort((a, b) => (a.fecha + a.inicio < b.fecha + b.inicio ? -1 : 1)),
     equipo: visibles.filter((t) => t.empleadoId && t.empleadoId !== e.id).map((t) => ({ ...limpio(t), nombre: nombre(t.empleadoId) })),
@@ -446,6 +451,27 @@ const panel = {
     Object.assign(e, datosEmpleado(b, e));
   },
   'POST ajustes': (_, b) => guardarAjustes(b),
+  'POST volumen': (_, b) => { const sem = lunes(b.semana); if (b.cantidad === '' || b.cantidad == null) delete estado.volumenes[sem]; else estado.volumenes[sem] = Math.round(numero(b.cantidad, 0, 100000, 'Entradas y salidas')); },
+  // Carga inicial: ajustes, equipo y turnos de una vez. Las semanas quedan en borrador para revisarlas.
+  'POST importar': (_, b) => {
+    exigir(!estado.empleados.length && !estado.turnos.length, 'Solo se puede cargar un archivo cuando todavía no hay equipo ni turnos', 409);
+    const lista = (v) => { exigir(v === undefined || (Array.isArray(v) && v.length <= 5000), 'El archivo no tiene el formato esperado'); return v || []; };
+    exigir(lista(b.empleados).length && b.empleados.length <= 500, 'El archivo no contiene ningún equipo');
+    if (b.ajustes) guardarAjustes(b.ajustes);
+    const ids = new Map();
+    for (const e of b.empleados) {
+      const n = datosEmpleado(e, { id: nuevoId(), codigo: nuevoCodigo(), activo: true, canales: { email: false, whatsapp: false }, push: null });
+      exigir(!ids.has(n.nombre), `Nombre repetido: ${n.nombre}`); ids.set(n.nombre, n.id); estado.empleados.push(n);
+    }
+    const quien = (n) => { exigir(ids.has(n), `No está en el equipo: ${texto(n)}`); return ids.get(n); };
+    for (const a of lista(b.ausencias)) nuevaAusencia(quien(a.empleado), a, 'aprobada');
+    for (const t of lista(b.turnos)) {
+      const k = buscar(estado.tipos, t.tipoId, 'el tipo de turno');
+      estado.turnos.push({ id: nuevoId(), fecha: fecha(t.fecha), tipoId: k.id, inicio: hora(t.inicio || k.inicio), fin: hora(t.fin || k.fin), pausa: k.pausa, puestoId: buscar(estado.puestos, t.puestoId, 'el puesto').id, empleadoId: quien(t.empleado), origen: 'manual' });
+    }
+    for (const [s, n] of Object.entries(b.volumenes || {})) estado.volumenes[lunes(s)] = Math.round(numero(n, 0, 100000, 'Entradas y salidas'));
+    return { empleados: ids.size, turnos: estado.turnos.length };
+  },
   'GET fichajes': (q) => {
     const m = mes(q.get('mes')), r = reglas();
     return { sesiones: [...registro.sesiones.values()].filter((s) => F.fechaLocal(s.entrada).startsWith(m)).sort((a, b) => b.entrada - a.entrada)

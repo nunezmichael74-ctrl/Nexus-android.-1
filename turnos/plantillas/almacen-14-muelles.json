@@ -1,0 +1,31 @@
+{
+  "empresa": "Almacén de 14 muelles",
+  "muelles": 14,
+  "habilidades": [],
+  "tipos": [
+    { "id": "M7", "nombre": "Mañana 7 h", "inicio": "07:00", "fin": "15:00", "pausa": 15, "color": "#f5bd1f" },
+    { "id": "M8", "nombre": "Mañana 8 h", "inicio": "08:00", "fin": "16:00", "pausa": 15, "color": "#e98a2b" },
+    { "id": "T12", "nombre": "Tarde 12 h", "inicio": "12:00", "fin": "20:00", "pausa": 15, "color": "#2b8a6e" },
+    { "id": "T13", "nombre": "Tarde 13 h", "inicio": "13:00", "fin": "21:00", "pausa": 15, "color": "#2f4b9b" }
+  ],
+  "puestos": [
+    { "id": "m5-6", "nombre": "Muelles 5-6", "muelles": [5, 6], "habilidades": [] },
+    { "id": "m7-8", "nombre": "Muelles 7-8", "muelles": [7, 8], "habilidades": [] },
+    { "id": "m9", "nombre": "Muelle 9", "muelles": [9], "habilidades": [] },
+    { "id": "m12-13", "nombre": "Muelles 12-13", "muelles": [12, 13], "habilidades": [] },
+    { "id": "m14", "nombre": "Muelle 14", "muelles": [14], "habilidades": [] }
+  ],
+  "cobertura": [
+    { "puestoId": "m5-6", "tipoId": "M7", "minimo": [1, 1, 1, 1, 1, 0, 0] },
+    { "puestoId": "m5-6", "tipoId": "T12", "minimo": [1, 1, 1, 1, 1, 0, 0] },
+    { "puestoId": "m7-8", "tipoId": "M7", "minimo": [1, 1, 1, 1, 1, 0, 0] },
+    { "puestoId": "m7-8", "tipoId": "T12", "minimo": [1, 1, 1, 1, 1, 0, 0] },
+    { "puestoId": "m9", "tipoId": "M7", "minimo": [1, 1, 1, 1, 1, 0, 0] },
+    { "puestoId": "m9", "tipoId": "T13", "minimo": [1, 1, 1, 1, 1, 0, 0] },
+    { "puestoId": "m12-13", "tipoId": "M8", "minimo": [1, 1, 1, 1, 1, 0, 0] },
+    { "puestoId": "m12-13", "tipoId": "T12", "minimo": [1, 1, 1, 1, 1, 0, 0] },
+    { "puestoId": "m14", "tipoId": "M8", "minimo": [1, 1, 1, 1, 1, 0, 0] },
+    { "puestoId": "m14", "tipoId": "T12", "minimo": [1, 1, 1, 1, 1, 0, 0] }
+  ],
+  "festivos": ["2027-01-01"]
+}

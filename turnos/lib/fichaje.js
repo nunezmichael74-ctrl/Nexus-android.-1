@@ -119,7 +119,7 @@ function nomina(estado, registro, mes, publicada) {
     }
     const [y, m] = mes.split('-').map(Number), dias = new Date(y, m, 0).getDate();
     for (const a of estado.ausencias) if (a.empleadoId === e.id && a.estado === 'aprobada')
-      for (let d = 1; d <= dias; d++) { const x = `${mes}-${pad(d)}`; if (a.desde <= x && x <= a.hasta) f[{ vacaciones: 'vacaciones', baja: 'bajas', permiso: 'permisos', falta: 'faltas' }[a.tipo]]++; }
+      for (let d = 1; d <= dias; d++) { const x = `${mes}-${pad(d)}`; const k = { vacaciones: 'vacaciones', baja: 'bajas', permiso: 'permisos', falta: 'faltas' }[a.tipo]; if (k && a.desde <= x && x <= a.hasta) f[k]++; }
     return f;
   });
   return filas.filter((f) => f.empleado.activo !== false || f.real || f.plan);
