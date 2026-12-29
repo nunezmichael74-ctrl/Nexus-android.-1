@@ -1,0 +1,23 @@
+# Variante para un servidor donde ya funciona Rademacher Muelles: sin Caddy propio, usa el de esa app.
+# La prepara instalar-junto-a-muelles.sh. El servicio NO puede llamarse "app": Caddy está en las dos redes
+# y confundiría una aplicación con la otra.
+name: nexus-turnos
+services:
+  turnos:
+    build: ..
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      ADMIN_PIN: ${ADMIN_PIN:?Defina ADMIN_PIN en .env}
+      PUBLIC_URL: https://${DOMAIN:?Defina DOMAIN en .env}
+    volumes:
+      - turnos-data:/data
+    networks:
+      red:
+        aliases: [nexus-turnos]
+networks:
+  red:
+    name: nexus-turnos
+    external: true
+volumes:
+  turnos-data:

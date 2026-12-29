@@ -1,5 +1,6 @@
 # HTTPS automático (Let's Encrypt, gestionado por Caddy).
 # Uso: cd turnos/deploy && cp .env.example .env && (editar .env) && docker compose up -d
+name: nexus-turnos   # evita chocar con otras apps cuya carpeta también se llame deploy
 services:
   app:
     build: ..

@@ -6,7 +6,8 @@ destino="${1:-$HOME/copias-turnos}"
 umask 077
 mkdir -p "$destino"
 f="$destino/turnos-$(date +%F-%H%M).tgz"
-docker compose exec -T app tar czf - -C /data . > "$f.tmp"
+servicio=$(docker compose config --services | grep -v '^caddy$')
+docker compose exec -T "$servicio" tar czf - -C /data . > "$f.tmp"
 tar tzf "$f.tmp" | grep -q estado.json
 mv "$f.tmp" "$f"
 find "$destino" -name 'turnos-*.tgz' -mtime +30 -delete

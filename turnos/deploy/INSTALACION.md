@@ -1,5 +1,21 @@
 # Instalación en un servidor
 
+## Si ya tienes Rademacher Muelles instalado
+
+Se puede usar el mismo servidor, sin contratar nada más. Entra como `root` y ejecuta:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nunezmichael74-ctrl/Nexus-android.-1/ccr-34060edd-gpc3j4/turnos/deploy/instalar-junto-a-muelles.sh | bash
+```
+
+Al terminar muestra la dirección y el PIN. Repite el mismo comando para actualizar. **No sigas los pasos de abajo en ese servidor**: los puertos 80 y 443 ya están ocupados.
+
+Con dominio propio, crea antes su registro A y termina el comando con `| TURNOS_DOMAIN=turnos.tudominio.es bash`.
+
+En esta variante, la carpeta es `/opt/nexus-turnos/turnos/deploy` y el servicio se llama `turnos` en vez de `app`.
+
+# Instalación en un servidor nuevo
+
 Hace falta un servidor Linux (VPS) con Ubuntu 24.04 y 1 GB de memoria o más, con IP pública, y un dominio o subdominio.
 
 ## 1. Apuntar el dominio
