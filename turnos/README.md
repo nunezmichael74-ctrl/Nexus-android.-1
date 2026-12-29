@@ -1,0 +1,99 @@
+# Nexus Turnos
+
+Planificación de turnos para almacén y transporte: cuadrante automático, cobertura de bajas, cambios entre
+compañeros, avisos, fichaje y horas para nómina.
+
+- **`/panel`** (responsable, con PIN): cuadrante, bajas, cambios, fichaje, equipo y ajustes.
+- **`/`** (empleado, con código personal): horario, compañeros, fichaje, ofertas, cambios y vacaciones. Se instala
+  en el móvil desde el navegador (en iPhone: Compartir → «Añadir a pantalla de inicio»).
+
+## Probarla
+
+```bash
+cd turnos
+npm install
+npm run demo     # http://localhost:3000/panel, PIN 123456, almacén ficticio de 18 personas
+npm test
+```
+
+La demo guarda sus datos aparte, en `data/demo`; bórrela para empezar de cero. Requiere Node.js 20 o superior.
+
+## Qué hace
+
+| Módulo | Funcionamiento |
+|---|---|
+| Generación | Cubre el mínimo por puesto, día y turno. Orden de prioridad: reglas legales, cobertura, menos extras y coste, reparto equilibrado. Conserva los turnos puestos a mano. |
+| Bajas | Al registrar la ausencia libera los turnos publicados, ordena candidatos y envía la oferta a los 5 mejores. El primero que acepta queda asignado, pendiente de aprobación. Si todos rechazan, sigue con los siguientes. |
+| Conflictos | Detecta solapes, descansos, horas, noches, habilidades, ausencias y huecos; propone solución para cada uno. Con conflictos no se puede publicar. Una semana publicada no admite cambios que incumplan. |
+| Cambios | El empleado solo ve cambios válidos. Se vuelve a validar cuando acepta el compañero y cuando aprueba el responsable. |
+| Avisos | Push, email y WhatsApp. El aviso queda siempre en la app aunque falle un canal. |
+| Fichaje | Previsto frente a real, retrasos y olvidos. Las correcciones exigen motivo y conservan el original. CSV de horas y de registro de jornada. |
+
+**Sobre la «IA»**: es un motor de optimización con restricciones (`lib/motor.js`), no un modelo de lenguaje. Para
+cumplir la ley es lo adecuado: aplica las reglas siempre igual, explica cada decisión y no envía datos a terceros.
+
+## Reglas aplicadas
+
+Valores iniciales, del Estatuto de los Trabajadores (RDL 2/2015). En **Ajustes** se adaptan al convenio.
+
+| Regla | Valor | Artículo |
+|---|---|---|
+| Descanso entre jornadas | 12 h | 34.3 |
+| Jornada diaria | 9 h (menores, 8 h) | 34.3 |
+| Jornada semanal | 40 h de promedio anual; tope de 48 h con extras | 34.1, Directiva 2003/88/CE |
+| Descanso semanal | 36 h seguidas (menores, 48 h) | 37.1 |
+| Pausa | 15 min si pasa de 6 h (menores, 30 min si pasa de 4 h 30) | 34.4 |
+| Horas extra | 80 al año; ninguna en semanas con noches ni a menores | 35.2, 36.1, 6.3 |
+| Noches | 2 semanas seguidas salvo voluntarios; menores, ninguna | 36.3, 6.2 |
+| Tiempo parcial | Solo las complementarias pactadas | 12 |
+| Registro de jornada | Entrada y salida diarias, 4 años | 34.9 |
+
+**Contraste estos valores con su convenio y con el [texto consolidado del BOE](https://www.boe.es/buscar/act.php?id=BOE-A-2015-11430)**
+antes de usarla en producción. La aplicación ayuda a cumplir, no sustituye a la asesoría laboral.
+
+### Lo que no controla
+
+- **Conductores**: no aplica el Reglamento (CE) 561/2006 (conducción y descanso) ni lee tacógrafos. Sirve para
+  personal de almacén y oficina, no para planificar conducción.
+- La acumulación del descanso semanal en 14 días, la distribución irregular de la jornada y los festivos.
+- El promedio nocturno de 8 h en 15 días solo se avisa; no se calcula.
+- Las 80 h anuales se cuentan sobre lo planificado, sin descontar las compensadas con descanso.
+- No silencia avisos fuera de horario (desconexión digital, art. 88 LOPDGDD).
+
+## Puesta en marcha
+
+Las notificaciones push y la instalación en el móvil **exigen HTTPS**. Con un servidor Linux y un dominio:
+
+```bash
+cd turnos/deploy
+cp .env.example .env     # rellenar DOMAIN y ADMIN_PIN
+docker compose up -d
+```
+
+1. **Ajustes**: habilidades, turnos, puestos, personas necesarias y reglas del convenio.
+2. **Equipo**: cada persona con contrato, habilidades y disponibilidad. Pulse su código para copiar el mensaje de acceso.
+3. **Cuadrante**: Generar, revisar y Publicar.
+
+| Variable | Uso |
+|---|---|
+| `ADMIN_PIN` | PIN del panel. Si falta, se genera uno en cada arranque y se muestra en la consola |
+| `PORT`, `DATA_DIR`, `TZ` | 3000, `./data`, `Europe/Madrid` |
+| `PUBLIC_URL` | Dirección pública, para los enlaces de los emails |
+| `SMTP_URL`, `EMAIL_FROM` | Activan el email |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_TEMPLATE`, `WHATSAPP_LANG` | Activan WhatsApp (Cloud API de Meta, de pago). Necesita una plantilla aprobada con `{{1}}` = nombre y `{{2}}` = texto. `WHATSAPP_API` permite fijar otra versión |
+| `TRUST_PROXY` | `1` solo si hay un proxy delante |
+
+**Copias de seguridad**: guarde a diario la carpeta de datos (`estado.json`, `fichajes.jsonl`, `vapid.json`).
+
+## Protección de datos
+
+- El email y el WhatsApp personales solo se usan si el empleado los activa en su app; puede quitarlos cuando quiera.
+- Los compañeros ven nombre, puesto y horario; nunca el motivo de una ausencia. No hay campo para diagnósticos.
+- Sin geolocalización ni biometría. El fichaje se hace con el código personal, desde cualquier lugar.
+- Al quitar a alguien se borran su email y teléfono, y se conservan sus fichajes. Avisos y ofertas se borran a los 90 días.
+
+## Límites técnicos
+
+Un solo centro y un solo PIN de responsable. Los datos van en ficheros: adecuado para un equipo de hasta unas
+100 personas; para más, conviene migrar a base de datos. La nómina se exporta en CSV genérico, no en el formato de un
+programa concreto.

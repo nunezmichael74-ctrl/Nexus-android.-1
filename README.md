@@ -85,3 +85,8 @@ comunidad de preguntas y respuestas simulada). De ella se conservan el flujo de 
 Release y firma opcional, y el contenido de logística (FIFO/FEFO, tiempos de conducción, Incoterms,
 OTIF), integrado en las notas. Ambas apps tienen identificadores distintos y pueden convivir
 instaladas.
+
+## Otros proyectos de este repositorio
+
+- [`turnos/`](turnos/README.md): planificación de turnos de trabajo, bajas, cambios, fichaje y horas para nómina.
+- [`rademacher-muelles/`](rademacher-muelles/README.md): gestión de muelles y turnos de chóferes, con su [app Android](rademacher-android/LEEME.md).

@@ -1,0 +1,25 @@
+# HTTPS automático (Let's Encrypt, gestionado por Caddy).
+# Uso: cd turnos/deploy && cp .env.example .env && (editar .env) && docker compose up -d
+services:
+  app:
+    build: ..
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      ADMIN_PIN: ${ADMIN_PIN:?Defina ADMIN_PIN en .env}
+      PUBLIC_URL: https://${DOMAIN}
+    volumes:
+      - turnos-data:/data
+  caddy:
+    image: caddy:2.8
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?Defina DOMAIN en .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on: [app]
+volumes:
+  turnos-data:
+  caddy-data:
