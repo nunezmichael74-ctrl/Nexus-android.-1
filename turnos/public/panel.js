@@ -9,7 +9,7 @@ const tipo = (id) => S.tipos.find((t) => t.id === id);
 const activos = () => S.empleados.filter((e) => e.activo !== false).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 const T = (t) => (t ? `${mayus(diaTxt(t.fecha))} ${t.inicio}–${t.fin}, ${esc(P(t.puestoId))}` : 'Turno eliminado');
 // Etiqueta breve para las barras: «M 7-8» si el puesto son muelles
-const PC = (id) => { const p = S.puestos.find((x) => x.id === id), n = P(id), m = (p && p.muelles) || [], r = m.length > 1 && m[m.length - 1] - m[0] === m.length - 1 ? `${m[0]}-${m[m.length - 1]}` : m.join('-'); return m.length ? (r.length > 4 ? '' : 'M ') + r : n.length > 6 ? n.slice(0, 5) : n; };
+const PC = (id) => { const p = S.puestos.find((x) => x.id === id), n = P(id), m = (p && p.muelles) || [], r = m.length > 1 && m[m.length - 1] - m[0] === m.length - 1 ? `${m[0]}-${m[m.length - 1]}` : m.join('-'); return m.length ? (r.length > 4 ? '' : 'M ') + r : p && p.refuerzo ? 'Ref.' : n.length > 6 ? n.slice(0, 5) : n; };
 const TIPO_AUS = { libre: 'Sin concretar', vacaciones: 'Vacaciones', baja: 'Baja', permiso: 'Permiso', falta: 'Falta' };
 const color = (id) => (tipo(id) || {}).color || '#5b6b75';
 const sobre = (c) => { const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(c.slice(i, i + 2), 16) / 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b > .19 ? '#14242d' : '#fff'; };

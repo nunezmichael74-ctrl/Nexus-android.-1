@@ -34,7 +34,7 @@ cumplir la ley es lo adecuado: aplica las reglas siempre igual, explica cada dec
 
 ## Configuración de 14 muelles
 
-Una instalación nueva arranca con `plantillas/almacen-14-muelles.json`: puestos en los muelles 1-2, 3-4, 5-6, 7-8, 9, 12-13 y 14, con una persona de mañana y otra de tarde de lunes a viernes. Los muelles 1-4 se reparten entre quienes no tienen puesto habitual; los muelles 10 y 11 constan como deshabilitados. Ubicación de palets (mañana y tarde) y Carga y descarga (mañana) son puestos de **refuerzo**: si falta gente, quedan sin cubrir antes que un muelle. Con `PLANTILLA=vacia` arranca sin puestos.
+Una instalación nueva arranca con `plantillas/almacen-14-muelles.json`: puestos en los muelles 1-2, 3-4, 5-6, 7-8, 9, 12-13 y 14, con una persona de mañana y otra de tarde de lunes a viernes. Los muelles 1-4 se reparten entre quienes no tienen puesto habitual; los muelles 10 y 11 constan como deshabilitados. El personal restante va a Refuerzo de muelles (dos personas de mañana y una de tarde), que ubica palets y ayuda en la carga y descarga. Es un puesto de **refuerzo**: si falta gente, queda sin cubrir antes que un muelle. Con `PLANTILLA=vacia` arranca sin puestos.
 
 - **Muelles**: vista semanal por muelle, con los camiones previstos de la semana. Los muelles de cada puesto se indican en Ajustes.
 - **Puesto y turno habituales** de cada persona (en Equipo): el generador los respeta y solo pone a otra persona si falta la titular.

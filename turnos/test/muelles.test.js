@@ -18,7 +18,7 @@ const carga = () => ({ ajustes: { festivos: [F] }, volumenes: { [L]: 170 },
   turnos: [{ empleado: 'P8', fecha: L, puestoId: 'm14', tipoId: 'M8', inicio: '09:00', fin: '17:00' }] });
 
 test('plantilla de 14 muelles y carga de archivo, todo o nada', async () => {
-  const s0 = (await pide(`estado?semana=${L}`)).d; assert.equal(s0.muelles, 14); assert.equal(s0.puestos.length, 9); assert.deepEqual(s0.muellesCerrados, [10, 11]);
+  const s0 = (await pide(`estado?semana=${L}`)).d; assert.equal(s0.muelles, 14); assert.equal(s0.puestos.length, 8); assert.deepEqual(s0.muellesCerrados, [10, 11]);
   assert.equal((await pide('ajustes', { puestos: [{ nombre: 'X', muelles: [10] }] })).s, 400);
   const mala = carga(); mala.turnos.push({ empleado: 'Nadie', fecha: L, puestoId: 'm9', tipoId: 'M7' });
   assert.equal((await pide('importar', mala)).s, 400); assert.equal((await pide('estado')).d.empleados.length, 0);
@@ -30,8 +30,8 @@ test('generar respeta festivo, horario especial y persona habitual de cada muell
   await pide('generar', { semana: L });
   let s = (await pide(`estado?semana=${L}`)).d; const n = (id) => s.empleados.find((e) => e.id === id).nombre;
   assert.equal(s.turnos.length, 68); // un Apoyo ausente: 6 personas para 7 plazas al día
-  assert.ok(s.turnos.filter((t) => !t.empleadoId).every((t) => ['ubicacion', 'carga'].includes(t.puestoId))); assert.equal(s.turnos.filter((t) => !t.empleadoId).length, 4); assert.ok(!s.turnos.some((t) => t.fecha === F)); assert.equal(s.volumen, 170);
-  const fijo = (t) => !['m1-2', 'm3-4', 'ubicacion', 'carga'].includes(t.puestoId);
+  assert.ok(s.turnos.filter((t) => !t.empleadoId).every((t) => t.puestoId === 'refuerzo')); assert.equal(s.turnos.filter((t) => !t.empleadoId).length, 4); assert.ok(!s.turnos.some((t) => t.fecha === F)); assert.equal(s.volumen, 170);
+  const fijo = (t) => !['m1-2', 'm3-4', 'refuerzo'].includes(t.puestoId);
   for (const t of s.turnos.filter((x) => !fijo(x) && x.empleadoId)) assert.match(n(t.empleadoId), /^Apoyo [2-7]$/);
   for (const t of s.turnos.filter(fijo)) assert.equal(n(t.empleadoId), `P${pares.findIndex(([p, k]) => p === t.puestoId && k === t.tipoId)}`);
   assert.equal(s.turnos.filter((t) => t.fecha === L && t.puestoId === 'm14' && t.tipoId === 'M8').length, 1); // el de las 9:00 cubre la mañana
@@ -39,7 +39,7 @@ test('generar respeta festivo, horario especial y persona habitual de cada muell
   const l2 = M.sumaDias(L, 7); await pide('ausencias', { empleadoId: s.empleados.find((e) => e.nombre === 'P0').id, tipo: 'vacaciones', desde: l2, hasta: M.sumaDias(l2, 6) });
   await pide('generar', { semana: l2 }); s = (await pide(`estado?semana=${l2}`)).d;
   assert.equal(s.resumen.faltan, 5); // 16 personas para 17 plazas al día: los huecos, en refuerzo
-  assert.ok(s.turnos.filter((t) => t.fecha >= l2 && !t.empleadoId).every((t) => ['ubicacion', 'carga'].includes(t.puestoId)));
+  assert.ok(s.turnos.filter((t) => t.fecha >= l2 && !t.empleadoId).every((t) => t.puestoId === 'refuerzo'));
   const nueve = s.turnos.filter((t) => t.puestoId !== 'm5-6' || t.tipoId !== 'M7').filter((t) => t.fecha >= l2 && fijo(t));
   for (const t of nueve) assert.equal(n(t.empleadoId), `P${pares.findIndex(([p, k]) => p === t.puestoId && k === t.tipoId)}`);
 });
