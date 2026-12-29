@@ -13,7 +13,7 @@ test.after(() => { server.closeAllConnections(); server.close(); });
 const L = '2030-06-03', F = M.sumaDias(L, 4);
 const pares = [['m5-6', 'M7'], ['m5-6', 'T12'], ['m7-8', 'M7'], ['m7-8', 'T12'], ['m9', 'M7'], ['m9', 'T13'], ['m12-13', 'M8'], ['m12-13', 'T12'], ['m14', 'M8'], ['m14', 'T12']];
 const carga = () => ({ ajustes: { festivos: [F] }, volumenes: { [L]: 170 },
-  empleados: [...pares.map(([puestoHabitual, tipoHabitual], i) => ({ nombre: `P${i}`, horasSemana: 40, puestoHabitual, tipoHabitual })), ...[1, 2, 3, 4, 5, 6, 7].map((i) => ({ nombre: `Apoyo ${i}`, horasSemana: 40 }))],
+  empleados: [...pares.map(([puestoHabitual, tipoHabitual], i) => ({ nombre: `P${i}`, horasSemana: 40, habilidades: ['Carretilla'], puestoHabitual, tipoHabitual })), ...[1, 2, 3, 4, 5, 6, 7].map((i) => ({ nombre: `Apoyo ${i}`, horasSemana: 40, habilidades: ['Carretilla'] }))],
   ausencias: [{ empleado: 'Apoyo 1', tipo: 'libre', desde: L, hasta: F }],
   turnos: [{ empleado: 'P8', fecha: L, puestoId: 'm14', tipoId: 'M8', inicio: '09:00', fin: '17:00' }] });
 
@@ -59,4 +59,10 @@ test('horas extra, muelles 1-4 y motivo de ausencia', async () => {
   const a = s.ausencias.find((x) => x.tipo === 'libre'); assert.equal((await pide(`motivo/${a.id}`, { tipo: 'vacaciones' })).s, 200);
   assert.equal((await pide(`motivo/${a.id}`, { tipo: 'baja' })).s, 409);
   s = (await pide(`estado?semana=${L}`)).d; assert.equal(s.empleados.find((e) => e.id === a.empleadoId).vacaciones, 5);
+});
+test('sin la habilidad Carretilla no se asigna a nadie', async () => {
+  await pide('empleados', { nombre: 'Nueva', horasSemana: 40 });
+  const l4 = M.sumaDias(L, 21); await pide('generar', { semana: l4 });
+  const s = (await pide(`estado?semana=${l4}`)).d, id = s.empleados.find((e) => e.nombre === 'Nueva').id;
+  assert.ok(s.turnos.some((t) => t.fecha >= l4 && t.empleadoId)); assert.ok(!s.turnos.some((t) => t.empleadoId === id));
 });
