@@ -76,7 +76,7 @@ antes de usarla en producción. La aplicación ayuda a cumplir, no sustituye a l
 
 ## Puesta en marcha
 
-Las notificaciones push y la instalación en el móvil **exigen HTTPS**. Con un servidor Linux y un dominio:
+Las notificaciones push y la instalación en el móvil **exigen HTTPS**. Guía completa paso a paso en [deploy/INSTALACION.md](deploy/INSTALACION.md). Resumen, con un servidor Linux y un dominio:
 
 ```bash
 cd turnos/deploy
@@ -97,7 +97,7 @@ docker compose up -d
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_TEMPLATE`, `WHATSAPP_LANG` | Activan WhatsApp (Cloud API de Meta, de pago). Necesita una plantilla aprobada con `{{1}}` = nombre y `{{2}}` = texto. `WHATSAPP_API` permite fijar otra versión |
 | `TRUST_PROXY` | `1` solo si hay un proxy delante |
 
-**Copias de seguridad**: guarde a diario la carpeta de datos (`estado.json`, `fichajes.jsonl`, `vapid.json`).
+**Copias de seguridad**: `deploy/copia.sh` guarda la carpeta de datos (`estado.json`, `fichajes.jsonl`, `vapid.json`).
 
 ## Protección de datos
 
