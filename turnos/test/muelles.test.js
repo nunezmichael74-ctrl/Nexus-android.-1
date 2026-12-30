@@ -114,7 +114,7 @@ test('rotación semanal: todos cambian de puesto y de turno, y el cuadrante la s
   const v = (await pide(`estado?semana=${s1}`)).d.rotacion, [a, b] = v.filas;
   assert.equal((await pide('rotacion', { semana: s1, empleadoId: a.empleadoId, plaza: b.plazas[0] })).s, 200);
   const v2 = (await pide(`estado?semana=${s1}`)).d.rotacion.filas; assert.deepEqual([v2[0].plazas[0], v2[1].plazas[0]], [b.plazas[0], a.plazas[0]]);
-  const hoyL = M.lunesDe(new Date().toISOString().slice(0, 10)), antes = (await pide(`estado?semana=${hoyL}`)).d.rotacion.filas;
+  const hoyL = '2030-07-01' /* última publicada */, antes = (await pide(`estado?semana=${hoyL}`)).d.rotacion.filas;
   for (let i = 0; i < 2; i++) assert.equal((await pide('empleados', { nombre: `Nueva ${i}`, horasSemana: 40, habilidades: ['Carretilla'] })).s, 200);
   const desp = (await pide(`estado?semana=${hoyL}`)).d.rotacion; assert.equal(desp.filas.length, 19);
   for (const f of antes) assert.equal(desp.filas.find((x) => x.empleadoId === f.empleadoId).plazas[0], f.plazas[0]);
@@ -134,7 +134,7 @@ test('muelle fijo: no rota, alterna turno si no lo tiene fijado y el resto cubre
     assert.equal(Object.keys(rot.quien).length, 17 - nf);
   }
   // Por la API, con la rotación ya activa: solo se mueve quien estorba
-  const s1 = M.sumaDias(L, 70), hoyL = M.lunesDe(new Date().toISOString().slice(0, 10)); await pide('rotacion', { semana: s1, accion: 'activar' });
+  const s1 = M.sumaDias(L, 70), hoyL = '2030-07-01' /* última publicada */; await pide('rotacion', { semana: s1, accion: 'activar' });
   const antes = (await pide(`estado?semana=${hoyL}`)).d, p = antes.empleados.find((e) => e.nombre === 'Apoyo 4');
   assert.equal((await pide(`empleados/${p.id}`, { ...p, fijo: true, puestoHabitual: null })).s, 400);
   assert.equal((await pide(`empleados/${p.id}`, { ...p, fijo: true, puestoHabitual: 'm14' })).s, 200);
@@ -154,4 +154,13 @@ test('aplicar la rotación a una semana ya publicada o en borrador', async () =>
   await pide('rotacion', { semana: s2, empleadoId: quien.empleadoId, plaza: otra }); d = await ver(s2); assert.equal(d.fueraDeRotacion, 2); assert.ok(d.publicada);
   assert.equal((await pide('rehacer', { semana: s2 })).s, 200); d = await ver(s2); assert.equal(d.publicada, null); assert.equal(d.fueraDeRotacion, 0);
   assert.ok(d.turnos.filter((t) => t.empleadoId === quien.empleadoId && t.fecha >= s2).every((t) => t.puestoId === 'm9')); assert.equal((await pide('publicar', { semana: s2, conHuecos: true })).s, 200);
+});
+test('al arrancar con equipo y sin rotación, se activa y rehace los borradores; si se desactivó a propósito, no', async () => {
+  const { execFileSync } = require('child_process'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arranque-')), f = path.join(dir, 'estado.json');
+  const base = JSON.parse(fs.readFileSync(path.join(process.env.DATA_DIR, 'estado.json'))), l = M.lunesDe(M.sumaDias(new Date().toISOString().slice(0, 10), 21));
+  const arranca = (x) => { fs.writeFileSync(f, JSON.stringify({ ...base, semanas: {}, ofertas: [], cambios: [], ausencias: [], festivos: [], rotacion: null, ...x })); execFileSync(process.execPath, ['-e', "require('./server');process.exit(0)"], { cwd: path.join(__dirname, '..'), env: { ...process.env, DATA_DIR: dir } }); return JSON.parse(fs.readFileSync(f)); };
+  const id = base.empleados.find((e) => e.nombre === 'P0').id, t = (origen) => ({ id: 'x', fecha: l, tipoId: 'M7', inicio: '07:00', fin: '15:00', pausa: 15, puestoId: 'm9', empleadoId: id, origen });
+  assert.equal(arranca({ sinRotacion: true, turnos: [t('auto')] }).rotacion, null);
+  const a = arranca({ sinRotacion: false, turnos: [t('auto')] }); assert.ok(a.rotacion); assert.ok(a.turnos.length > 80); assert.ok(!a.turnos.some((x) => x.id === 'x'));
+  const m = arranca({ sinRotacion: false, turnos: [t('manual')] }); assert.ok(m.rotacion); assert.equal(m.turnos.length, 1);
 });

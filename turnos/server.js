@@ -235,12 +235,12 @@ function activarRotacion(sem) {
     return e.puestoHabitual && e.tipoHabitual ? [...hechos, `${e.puestoHabitual}|${e.tipoHabitual}|0`] : hechos;
   });
 }
-/** Si cambian el equipo o los puestos, se rehace el anillo sin mover de su plaza de esta semana a nadie que pueda conservarla. */
+/** Si cambian el equipo o los puestos, se rehace el anillo sin mover de su plaza (en la última semana publicada, o en la actual) a nadie que pueda conservarla. */
 function rehacerRotacion() {
   if (!estado.rotacion) return;
-  const l = M.numDia(M.lunesDe(hoy())), antes = R.plazas(estado.rotacion, l);
+  const l = M.numDia([M.lunesDe(hoy()), ...Object.keys(estado.semanas)].sort().pop()), antes = R.plazas(estado.rotacion, l);
   const n = R.crear(estado, l, (e) => (antes.has(e.id) ? [antes.get(e.id)] : []));
-  if (R.forma(n) !== R.forma(estado.rotacion)) estado.rotacion = n;
+  if (R.forma(n) !== R.forma(estado.rotacion)) { estado.rotacion = n; rehacerBorradores(); }
 }
 /** Personas que esa semana trabajan (desde mañana) en una plaza distinta de la que les da la rotación. */
 function fueraDeRotacion(c, sem) {
@@ -251,6 +251,22 @@ function fueraDeRotacion(c, sem) {
     for (const t of c.porEmpleado.get(e.id)) if (t.fecha > hoy() && M.lunesDe(t.fecha) === sem && !c.festivos.has(t.fecha) && (t.puestoId !== p || t.tipoId !== k)) fuera.add(e.id);
   }
   return fuera.size;
+}
+function rehacerSemana(sem, maxMs) {
+  const enSemana = (t) => M.lunesDe(t.fecha) === sem, manana = M.sumaDias(hoy(), 1);
+  const fijos = estado.turnos.filter((t) => enSemana(t) && (t.fecha < manana || estado.festivos.includes(t.fecha))), quedan = new Set(fijos.map((t) => t.id));
+  for (const t of estado.turnos) if (enSemana(t) && !quedan.has(t.id)) { cerrarOferta(t.id); anularCambios(t.id); }
+  estado.turnos = estado.turnos.filter((t) => !enSemana(t) || quedan.has(t.id));
+  delete estado.semanas[sem];
+  const nuevos = M.generar(ctx(), sem, fijos, { desde: manana, maxMs });
+  estado.turnos = estado.turnos.concat(nuevos.filter((t) => !quedan.has(t.id)).map((t) => ({ ...t, id: nuevoId(), origen: 'auto' })));
+}
+/** Los borradores de semanas futuras que nadie ha tocado a mano siguen siempre la rotación. */
+function rehacerBorradores() {
+  if (!estado.rotacion) return;
+  const semanas = new Map();
+  for (const t of estado.turnos) { const s = M.lunesDe(t.fecha); if (s > hoy() && !estado.semanas[s]) semanas.set(s, semanas.get(s) !== false && t.origen === 'auto'); }
+  for (const [s, auto] of [...semanas].sort().slice(0, 12)) if (auto && fueraDeRotacion(ctx(), s)) rehacerSemana(s, 1000);
 }
 function vistaRotacion(sem) {
   if (!estado.rotacion) return null;
@@ -368,13 +384,7 @@ const panel = {
   'POST rehacer': (_, b) => {
     const sem = lunes(b.semana); exigir(estado.rotacion, 'Activa antes la rotación en Equipo', 409);
     exigir(M.sumaDias(sem, 6) > hoy(), 'Esa semana ya ha pasado', 409);
-    const enSemana = (t) => M.lunesDe(t.fecha) === sem, manana = M.sumaDias(hoy(), 1);
-    const fijos = estado.turnos.filter((t) => enSemana(t) && (t.fecha < manana || estado.festivos.includes(t.fecha))), quedan = new Set(fijos.map((t) => t.id));
-    for (const t of estado.turnos) if (enSemana(t) && !quedan.has(t.id)) { cerrarOferta(t.id); anularCambios(t.id); }
-    estado.turnos = estado.turnos.filter((t) => !enSemana(t) || quedan.has(t.id));
-    delete estado.semanas[sem];
-    const nuevos = M.generar(ctx(), sem, fijos, { desde: manana });
-    estado.turnos = estado.turnos.concat(nuevos.filter((t) => !quedan.has(t.id)).map((t) => ({ ...t, id: nuevoId(), origen: 'auto' })));
+    rehacerSemana(sem);
   },
   'POST vaciar': (_, b) => {
     const sem = lunes(b.semana); exigir(!estado.semanas[sem], 'La semana ya está publicada', 409);
@@ -497,13 +507,14 @@ const panel = {
   'POST ajustes': (_, b) => { guardarAjustes(b); rehacerRotacion(); },
   'POST rotacion': (_, b) => {
     const sem = lunes(b.semana);
-    if (b.accion === 'desactivar') { estado.rotacion = null; return; }
+    if (b.accion === 'desactivar') { estado.rotacion = null; estado.sinRotacion = true; return; }
     if (b.accion === 'activar') {
       exigir(estado.empleados.some((e) => e.activo !== false), 'Añade primero a tu equipo', 409);
       exigir(estado.cobertura.some((c) => c.minimo.some(Boolean)), 'Indica en Ajustes cuántas personas necesitas en cada turno', 409);
-      activarRotacion(sem); return;
+      activarRotacion(sem); estado.sinRotacion = false; rehacerBorradores(); return;
     }
     exigir(estado.rotacion && R.mover(estado.rotacion, b.empleadoId, b.plaza, M.numDia(sem)), 'No existe esa plaza en la rotación', 404);
+    rehacerBorradores();
   },
   'POST volumen': (_, b) => { const sem = lunes(b.semana); if (b.cantidad === '' || b.cantidad == null) delete estado.volumenes[sem]; else estado.volumenes[sem] = Math.round(numero(b.cantidad, 0, 100000, 'Camiones previstos')); },
   // Carga inicial: ajustes, equipo y turnos de una vez. Las semanas quedan en borrador para revisarlas.
@@ -684,5 +695,9 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+// La rotación está activa salvo que el responsable la haya desactivado
+if (!process.env.DEMO && !estado.rotacion && !estado.sinRotacion && estado.empleados.some((e) => e.activo !== false) && estado.cobertura.some((c) => c.minimo.some(Boolean))) {
+  activarRotacion(M.lunesDe(hoy())); rehacerBorradores(); guardar();
+}
 if (require.main === module || process.env.DEMO) server.listen(PORT, () => console.log(`Nexus Turnos en http://localhost:${PORT}  ·  panel: http://localhost:${PORT}/panel`));
 module.exports = { server, estado: () => estado };
