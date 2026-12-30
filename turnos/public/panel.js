@@ -124,7 +124,8 @@ const PINTA = {
     const l = activos();
     return `<div class="fila"><h1 class="crece">Equipo</h1><button class="pri" data-a="persona">Añadir persona</button></div>
       <p class="gris">Cada persona entra en <b>${esc(location.origin)}</b> con su código. No lo compartas: sirve para ver su horario y pedir cambios en su nombre.</p>
-      ${l.length ? `<div class="tabla"><table><tr><th>Nombre</th><th>Puesto habitual</th><th>Habilidades</th><th class="n">Contrato</th><th>Código</th><th>Recibe avisos por</th><th></th></tr>${l.map((e) => `<tr><td><b>${esc(e.nombre)}</b>${e.menor ? ' <span class="marca ojo">Menor de 18</span>' : ''}</td><td>${e.puestoHabitual ? esc(P(e.puestoHabitual)) : ''}${tipo(e.tipoHabitual) ? `<br><span class="fino gris">${esc(tipo(e.tipoHabitual).nombre)}</span>` : ''}</td><td>${esc(e.habilidades.join(', '))}</td><td class="n">${e.horasSemana} h</td><td><button class="mini" data-a="copiar" data-v="${e.codigo}" title="Copiar el mensaje de acceso">${e.codigo}</button></td><td class="fino">${[e.pushActivo && 'móvil', e.canales.email && 'email', e.canales.whatsapp && 'WhatsApp'].filter(Boolean).join(', ') || '<span class="gris">Solo dentro de la app</span>'}</td><td class="n"><button class="mini" data-a="persona" data-id="${e.id}">Editar</button></td></tr>`).join('')}</table></div>` : '<p class="vacio-txt">Añade a la primera persona. Define antes las habilidades en Ajustes.</p>'}
+      ${l.length ? `<div class="tabla"><table><tr><th>Nombre</th><th>${S.rotacion ? 'Puesto fijo (sin rotación)' : 'Puesto habitual'}</th><th>Habilidades</th><th class="n">Contrato</th><th>Código</th><th>Recibe avisos por</th><th></th></tr>${l.map((e) => `<tr><td><b>${esc(e.nombre)}</b>${e.menor ? ' <span class="marca ojo">Menor de 18</span>' : ''}</td><td>${e.puestoHabitual ? esc(P(e.puestoHabitual)) : ''}${tipo(e.tipoHabitual) ? `<br><span class="fino gris">${esc(tipo(e.tipoHabitual).nombre)}</span>` : ''}</td><td>${esc(e.habilidades.join(', '))}</td><td class="n">${e.horasSemana} h</td><td><button class="mini" data-a="copiar" data-v="${e.codigo}" title="Copiar el mensaje de acceso">${e.codigo}</button></td><td class="fino">${[e.pushActivo && 'móvil', e.canales.email && 'email', e.canales.whatsapp && 'WhatsApp'].filter(Boolean).join(', ') || '<span class="gris">Solo dentro de la app</span>'}</td><td class="n"><button class="mini" data-a="persona" data-id="${e.id}">Editar</button></td></tr>`).join('')}</table></div>` : '<p class="vacio-txt">Añade a la primera persona. Define antes las habilidades en Ajustes.</p>'}
+      ${l.length ? rotacion() : ''}
       ${S.envios.length ? `<h2>Últimos avisos enviados</h2><div class="tabla"><table class="fino"><tr><th>Hora</th><th>Persona</th><th>Aviso</th><th>Móvil</th><th>Email</th><th>WhatsApp</th></tr>${S.envios.slice(0, 15).map((a) => `<tr><td>${corta(fechaTs(a.ts))} ${hora(a.ts)}</td><td>${esc(E(a.empleadoId).nombre)}</td><td>${esc(a.titulo)}</td>${['push', 'email', 'whatsapp'].map((k) => `<td>${esc(a.canales[k] || 'enviando')}</td>`).join('')}</tr>`).join('')}</table></div>` : ''}`;
   },
   ajustes() {
@@ -175,6 +176,14 @@ async function verCandidatos() {
       ${r.descartados.length ? `<details style="margin-top:.7rem"><summary>Quién no puede y por qué (${r.descartados.length})</summary><ul class="fino" style="padding-left:1.1rem">${r.descartados.map((x) => `<li><b>${esc(E(x.empleadoId).nombre)}</b>: ${esc(x.motivo)}</li>`).join('')}</ul></details>` : ''}`;
   } catch (e) { if (c) c.textContent = e.message; }
 }
+const plaza = (k) => { const [p, t] = k.split('|'); return p === 'reserva' ? 'Sin puesto fijo' : `${P(p)}, ${(tipo(t) || { nombre: '' }).nombre.toLowerCase()}`; };
+function rotacion() {
+  const r = S.rotacion;
+  if (!r) return `<h2>Rotación semanal</h2><p>Cada semana, cada persona cambia de turno (mañana o tarde) y de muelle. Se parte de la última semana publicada.</p><button data-a="rotacion" data-v="activar">Activar rotación</button>`;
+  return `<div class="fila" style="margin-top:2rem"><h2 class="crece">Rotación semanal</h2><button data-a="semana" data-n="-7" aria-label="Semana anterior">‹</button><button data-a="semana" data-n="7" aria-label="Semana siguiente">›</button><button data-a="rotacion" data-v="desactivar">Desactivar rotación</button></div>
+      <p class="gris">Para cambiar el punto de partida, elige otra plaza en la primera columna: las dos personas se la intercambian y la rotación sigue desde ahí. Los cuadrantes ya creados no cambian hasta que los generes de nuevo.</p>
+      <div class="tabla"><table class="fino"><tr><th>Persona</th>${r.semanas.map((s) => `<th>${rango(s)}</th>`).join('')}</tr>${r.filas.map((f) => `<tr><td><b>${esc(E(f.empleadoId).nombre)}</b></td>${f.plazas.map((k, i) => `<td>${i ? esc(plaza(k)) : `<select data-rot="${f.empleadoId}" aria-label="Plaza de ${esc(E(f.empleadoId).nombre)}" style="min-width:14rem">${r.anillo.map((x) => `<option value="${esc(x)}" ${x === k ? 'selected' : ''}>${esc(plaza(x))}</option>`).join('')}</select>`}</td>`).join('')}</tr>`).join('')}</table></div>`;
+}
 function dlgPersona(e) {
   const n = !e; e = e || { nombre: '', horasSemana: S.reglas.jornadaCompleta, habilidades: [], noDisponible: {} };
   abrir(`<form id="fPersona" class="pila" data-id="${e.id || ''}"><h2>${n ? 'Añadir persona' : esc(e.nombre)}</h2>
@@ -198,6 +207,7 @@ const A = {
   async vista(d) { if (dlg.open) dlg.close(); vista = d.v; if (vista === 'horas' || pendiente) { pendiente = false; await cargar(); } else pintar(); scrollTo(0, 0); },
   semana(d) { semana = mas(semana, Number(d.n)); return cargar(); },
   generar: (d) => hacer('generar', { semana, otra: !!d.otra }, () => { const h = S.conflictos.filter((c) => c.nivel === 'hueco').length; return h ? `Cuadrante propuesto. Quedan ${h} turnos sin nadie disponible` : 'Cuadrante propuesto. Todos los turnos cubiertos'; }),
+  rotacion: (d) => hacer('rotacion', { semana, accion: d.v }, d.v === 'activar' ? 'Rotación activada. Genera las próximas semanas en Cuadrante' : 'Rotación desactivada. Se usan los puestos habituales'),
   vaciar: () => hacer('vaciar', { semana }, 'Borrador vaciado'),
   publicar: (d) => hacer('publicar', { semana, conHuecos: !!d.h }, 'Publicado. El equipo ya tiene su horario'),
   resolver: (d) => hacer('resolver', { semana, id: d.id }, 'Resuelto'),
@@ -233,6 +243,7 @@ document.addEventListener('change', async (ev) => {
   const x = ev.target, f = x.closest('#fTurno');
   if (x.id === 'mes' && x.value) { mesF = x.value; try { await cargar(); } catch (e) { decir(e.message, true); } }
   if (x.dataset.motivo && x.value) hacer(`motivo/${x.dataset.motivo}`, { tipo: x.value }, 'Motivo guardado');
+  if (x.dataset.rot) hacer('rotacion', { semana, empleadoId: x.dataset.rot, plaza: x.value }, 'Rotación actualizada');
   if (x.id === 'volumen') hacer('volumen', { semana, cantidad: x.value }, 'Cantidad guardada');
   if (x.id === 'importar' && x.files[0]) { try { await hacer('importar', JSON.parse(await x.files[0].text()), (r) => `Cargadas ${r.empleados} personas y ${r.turnos} turnos. Revisa y publica`); } catch { decir('El archivo no es una configuración válida', true); } x.value = ''; }
   if (f) {

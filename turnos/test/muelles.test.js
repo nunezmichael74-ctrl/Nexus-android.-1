@@ -89,3 +89,35 @@ test('horas del mes: festivo todo extra, exceso semanal, y no suman ausencias ni
   const [f] = H.resumenMes({ reglas: {}, festivos: ['2030-07-03'], empleados: [e], turnos, ausencias }, '2030-07', (x) => x.fecha < '2030-07-15');
   assert.deepEqual([f.turnos, f.horas, f.ordinarias, f.extra, f.festivo, f.faltas, f.revisar.length], [5, 2460, 1920, 540, 480, 1, 1]);
 });
+test('rotación semanal: todos cambian de puesto y de turno, y el cuadrante la sigue', async () => {
+  const e0 = (await pide(`estado?semana=${L}`)).d; assert.equal(e0.rotacion, null);
+  const R = require('../lib/rotacion'), est = (n) => ({ cobertura: e0.cobertura, puestos: e0.puestos, tipos: e0.tipos, empleados: Array.from({ length: n }, (_, i) => ({ id: `e${i}`, habilidades: ['Carretilla'] })) });
+  const rot = R.crear(est(17), 700, () => []), man = (k) => /M\d/.test(k.split('|')[1]), vistas = new Set();
+  for (let w = 0; w < 17; w++) {
+    const a = R.plazas(rot, 700 + w * 7), b = R.plazas(rot, 707 + w * 7); let repiten = 0;
+    assert.equal(new Set(a.values()).size, 17); vistas.add(a.get('e0'));
+    for (const [id, k] of a) { assert.ok(k.split('|')[0] !== b.get(id).split('|')[0], `${k} -> ${b.get(id)}`); if (man(k) === man(b.get(id))) repiten++; }
+    assert.equal(repiten, 1);
+  }
+  assert.equal(vistas.size, 17); assert.deepEqual([...R.plazas(rot, 700 + 17 * 7)], [...R.plazas(rot, 700)]);
+  assert.equal(R.crear(est(20), 700, () => []).anillo.length, 20);
+
+  const s1 = M.sumaDias(L, 70);
+  assert.equal((await pide('rotacion', { semana: s1, accion: 'activar' })).s, 200);
+  for (const s of [s1, M.sumaDias(s1, 7)]) {
+    assert.equal((await pide('generar', { semana: s })).s, 200);
+    const d = (await pide(`estado?semana=${s}`)).d, plaza = new Map(d.rotacion.filas.map((f) => [f.empleadoId, f.plazas[0]]));
+    const ts = d.turnos.filter((t) => M.lunesDe(t.fecha) === s); assert.equal(ts.length, 85);
+    for (const t of ts) assert.ok(plaza.get(t.empleadoId).startsWith(`${t.puestoId}|${t.tipoId}|`));
+  }
+  // Intercambio manual y cambios de equipo: el resto conserva su plaza de esta semana
+  const v = (await pide(`estado?semana=${s1}`)).d.rotacion, [a, b] = v.filas;
+  assert.equal((await pide('rotacion', { semana: s1, empleadoId: a.empleadoId, plaza: b.plazas[0] })).s, 200);
+  const v2 = (await pide(`estado?semana=${s1}`)).d.rotacion.filas; assert.deepEqual([v2[0].plazas[0], v2[1].plazas[0]], [b.plazas[0], a.plazas[0]]);
+  const hoyL = M.lunesDe(new Date().toISOString().slice(0, 10)), antes = (await pide(`estado?semana=${hoyL}`)).d.rotacion.filas;
+  for (let i = 0; i < 2; i++) assert.equal((await pide('empleados', { nombre: `Nueva ${i}`, horasSemana: 40, habilidades: ['Carretilla'] })).s, 200);
+  const desp = (await pide(`estado?semana=${hoyL}`)).d.rotacion; assert.equal(desp.filas.length, 19);
+  for (const f of antes) assert.equal(desp.filas.find((x) => x.empleadoId === f.empleadoId).plazas[0], f.plazas[0]);
+  assert.equal((await pide('rotacion', { semana: s1, empleadoId: a.empleadoId, plaza: 'nada' })).s, 404);
+  assert.equal((await pide('rotacion', { semana: s1, accion: 'desactivar' })).s, 200); assert.equal((await pide('estado')).d.rotacion, null);
+});
