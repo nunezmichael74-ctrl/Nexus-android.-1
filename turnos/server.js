@@ -206,6 +206,7 @@ function datosEmpleado(b, previo = {}) {
   e.menor = !!b.menor; e.nocheVoluntaria = !!b.nocheVoluntaria;
   e.puestoHabitual = estado.puestos.some((p) => p.id === b.puestoHabitual) ? b.puestoHabitual : null;
   e.tipoHabitual = estado.tipos.some((t) => t.id === b.tipoHabitual) ? b.tipoHabitual : null;
+  e.fijo = !!b.fijo; exigir(!e.fijo || e.puestoHabitual, 'Para dejar a alguien fuera de la rotación, elige su puesto habitual');
   e.noDisponible = {};
   for (let d = 0; d < 7; d++) { const v = b.noDisponible && b.noDisponible[d]; if (Array.isArray(v)) { const ok = v.filter((x) => estado.tipos.some((t) => t.id === x)); if (ok.length) e.noDisponible[d] = ok; } }
   return e;
@@ -239,13 +240,12 @@ function rehacerRotacion() {
   if (!estado.rotacion) return;
   const l = M.numDia(M.lunesDe(hoy())), antes = R.plazas(estado.rotacion, l);
   const n = R.crear(estado, l, (e) => (antes.has(e.id) ? [antes.get(e.id)] : []));
-  const igual = n.anillo.join() === estado.rotacion.anillo.join() && Object.keys(n.quien).sort().join() === Object.keys(estado.rotacion.quien).sort().join();
-  if (!igual) estado.rotacion = n;
+  if (R.forma(n) !== R.forma(estado.rotacion)) estado.rotacion = n;
 }
 function vistaRotacion(sem) {
   if (!estado.rotacion) return null;
   const semanas = [0, 1, 2, 3].map((i) => M.sumaDias(sem, i * 7)), ps = semanas.map((s) => R.plazas(estado.rotacion, M.numDia(s)));
-  return { semanas, anillo: estado.rotacion.anillo, filas: Object.keys(estado.rotacion.quien).map((id) => ({ empleadoId: id, plazas: ps.map((p) => p.get(id)) })) };
+  return { semanas, anillo: R.anilloDe(estado.rotacion, M.numDia(sem)), filas: [...ps[0].keys()].map((id) => ({ empleadoId: id, fijo: !(id in estado.rotacion.quien), plazas: ps.map((p) => p.get(id)) })) };
 }
 
 function guardarAjustes(b) {
@@ -470,6 +470,7 @@ const panel = {
       rehacerRotacion(); return;
     }
     Object.assign(e, datosEmpleado(b, e));
+    rehacerRotacion();
   },
   'POST ajustes': (_, b) => { guardarAjustes(b); rehacerRotacion(); },
   'POST rotacion': (_, b) => {

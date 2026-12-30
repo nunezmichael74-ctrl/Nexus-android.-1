@@ -121,3 +121,27 @@ test('rotación semanal: todos cambian de puesto y de turno, y el cuadrante la s
   assert.equal((await pide('rotacion', { semana: s1, empleadoId: a.empleadoId, plaza: 'nada' })).s, 404);
   assert.equal((await pide('rotacion', { semana: s1, accion: 'desactivar' })).s, 200); assert.equal((await pide('estado')).d.rotacion, null);
 });
+test('muelle fijo: no rota, alterna turno si no lo tiene fijado y el resto cubre lo que deja', async () => {
+  const R = require('../lib/rotacion'), e0 = (await pide('estado')).d, man = (k) => /M\d/.test(k.split('|')[1]);
+  const est = (fijos) => ({ cobertura: e0.cobertura, puestos: e0.puestos, tipos: e0.tipos, empleados: Array.from({ length: 17 }, (_, i) => ({ id: `e${i}`, habilidades: ['Carretilla'], ...(fijos[i] ? { fijo: true, puestoHabitual: 'm14', tipoHabitual: fijos[i] === 'alterna' ? null : fijos[i] } : {}) })) });
+  for (const fijos of [{ 4: 'alterna' }, { 4: 'M8' }, { 4: 'alterna', 7: 'alterna' }, { 4: 'M8', 7: 'T12' }]) {
+    const rot = R.crear(est(fijos), 700, () => []), nf = Object.keys(fijos).length;
+    for (let w = -3; w < 34; w++) {
+      const a = R.plazas(rot, 700 + w * 7), b = R.plazas(rot, 707 + w * 7); assert.equal(new Set(a.values()).size, 17);
+      for (const [i, f] of Object.entries(fijos)) { const k = a.get(`e${i}`); assert.match(k, /^m14\|/); if (f === 'alterna') assert.notEqual(man(k), man(b.get(`e${i}`))); else assert.equal(k, `m14|${f}|0`); }
+      for (const [id, k] of a) if (id in rot.quien) assert.notEqual(k.split('|')[0], b.get(id).split('|')[0]);
+    }
+    assert.equal(Object.keys(rot.quien).length, 17 - nf);
+  }
+  // Por la API, con la rotación ya activa: solo se mueve quien estorba
+  const s1 = M.sumaDias(L, 70), hoyL = M.lunesDe(new Date().toISOString().slice(0, 10)); await pide('rotacion', { semana: s1, accion: 'activar' });
+  const antes = (await pide(`estado?semana=${hoyL}`)).d, p = antes.empleados.find((e) => e.nombre === 'Apoyo 4');
+  assert.equal((await pide(`empleados/${p.id}`, { ...p, fijo: true, puestoHabitual: null })).s, 400);
+  assert.equal((await pide(`empleados/${p.id}`, { ...p, fijo: true, puestoHabitual: 'm14' })).s, 200);
+  const d = (await pide(`estado?semana=${hoyL}`)).d.rotacion, f = d.filas.find((x) => x.empleadoId === p.id);
+  assert.ok(f.fijo); assert.ok(f.plazas.every((k) => k.startsWith('m14|')));
+  assert.ok(antes.rotacion.filas.filter((x) => x.empleadoId !== p.id && d.filas.find((y) => y.empleadoId === x.empleadoId).plazas[0] !== x.plazas[0]).length <= 1);
+  const s2 = M.sumaDias(s1, 14); await pide('generar', { semana: s2 }); const g = (await pide(`estado?semana=${s2}`)).d;
+  const suyos = g.turnos.filter((t) => t.empleadoId === p.id && t.fecha >= s2); assert.equal(suyos.length, 5); assert.ok(suyos.every((t) => t.puestoId === 'm14'));
+  assert.equal((await pide('rotacion', { semana: s1, empleadoId: p.id, plaza: d.anillo[0] })).s, 404);
+});
