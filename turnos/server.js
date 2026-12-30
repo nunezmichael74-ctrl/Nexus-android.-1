@@ -242,6 +242,16 @@ function rehacerRotacion() {
   const n = R.crear(estado, l, (e) => (antes.has(e.id) ? [antes.get(e.id)] : []));
   if (R.forma(n) !== R.forma(estado.rotacion)) estado.rotacion = n;
 }
+/** Personas que esa semana trabajan (desde mañana) en una plaza distinta de la que les da la rotación. */
+function fueraDeRotacion(c, sem) {
+  if (!estado.rotacion) return 0;
+  const l = M.numDia(sem), fuera = new Set();
+  for (const e of c.empleados) {
+    const [p, k] = M.plazaDe(c, e, l); if (!p) continue;
+    for (const t of c.porEmpleado.get(e.id)) if (t.fecha > hoy() && M.lunesDe(t.fecha) === sem && !c.festivos.has(t.fecha) && (t.puestoId !== p || t.tipoId !== k)) fuera.add(e.id);
+  }
+  return fuera.size;
+}
 function vistaRotacion(sem) {
   if (!estado.rotacion) return null;
   const semanas = [0, 1, 2, 3].map((i) => M.sumaDias(sem, i * 7)), ps = semanas.map((s) => R.plazas(estado.rotacion, M.numDia(s)));
@@ -290,7 +300,7 @@ function vistaPanel(sem) {
   const anio = sem.slice(0, 4);
   return {
     version, hoy: hoy(), ahora: ahora(), semana: sem, publicada: estado.semanas[sem] || null, empresa: estado.empresa, reglas: reglas(),
-    muelles: estado.muelles, muellesCerrados: estado.muellesCerrados, festivos: estado.festivos, volumen: estado.volumenes[sem] || null, rotacion: vistaRotacion(sem),
+    muelles: estado.muelles, muellesCerrados: estado.muellesCerrados, festivos: estado.festivos, volumen: estado.volumenes[sem] || null, rotacion: vistaRotacion(sem), fueraDeRotacion: fueraDeRotacion(c, sem),
     habilidades: estado.habilidades, tipos: estado.tipos, puestos: estado.puestos, cobertura: estado.cobertura,
     empleados: estado.empleados.map((e) => ({ ...sinSecretos(e), vacaciones: diasVacaciones(e.id, anio) })),
     turnos: estado.turnos.filter((t) => dentro(t, l - 1, l + 7)),
@@ -353,6 +363,18 @@ const panel = {
     for (const t of fijos) if (asignados.has(t.id)) t.empleadoId = asignados.get(t.id);
     estado.turnos = estado.turnos.filter((t) => !enSemana(t) || idsFijos.has(t.id))
       .concat(nuevos.filter((t) => !idsFijos.has(t.id)).map((t) => ({ ...t, id: nuevoId(), origen: 'auto' })));
+  },
+  // Aplica la rotación a una semana ya hecha. Si estaba publicada, vuelve a borrador: el equipo la verá al publicarla de nuevo.
+  'POST rehacer': (_, b) => {
+    const sem = lunes(b.semana); exigir(estado.rotacion, 'Activa antes la rotación en Equipo', 409);
+    exigir(M.sumaDias(sem, 6) > hoy(), 'Esa semana ya ha pasado', 409);
+    const enSemana = (t) => M.lunesDe(t.fecha) === sem, manana = M.sumaDias(hoy(), 1);
+    const fijos = estado.turnos.filter((t) => enSemana(t) && (t.fecha < manana || estado.festivos.includes(t.fecha))), quedan = new Set(fijos.map((t) => t.id));
+    for (const t of estado.turnos) if (enSemana(t) && !quedan.has(t.id)) { cerrarOferta(t.id); anularCambios(t.id); }
+    estado.turnos = estado.turnos.filter((t) => !enSemana(t) || quedan.has(t.id));
+    delete estado.semanas[sem];
+    const nuevos = M.generar(ctx(), sem, fijos, { desde: manana });
+    estado.turnos = estado.turnos.concat(nuevos.filter((t) => !quedan.has(t.id)).map((t) => ({ ...t, id: nuevoId(), origen: 'auto' })));
   },
   'POST vaciar': (_, b) => {
     const sem = lunes(b.semana); exigir(!estado.semanas[sem], 'La semana ya está publicada', 409);

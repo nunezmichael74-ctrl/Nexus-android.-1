@@ -145,3 +145,13 @@ test('muelle fijo: no rota, alterna turno si no lo tiene fijado y el resto cubre
   const suyos = g.turnos.filter((t) => t.empleadoId === p.id && t.fecha >= s2); assert.equal(suyos.length, 5); assert.ok(suyos.every((t) => t.puestoId === 'm14'));
   assert.equal((await pide('rotacion', { semana: s1, empleadoId: p.id, plaza: d.anillo[0] })).s, 404);
 });
+test('aplicar la rotación a una semana ya publicada o en borrador', async () => {
+  const s1 = M.sumaDias(L, 105); await pide('rotacion', { semana: s1, accion: 'desactivar' }); assert.equal((await pide('rehacer', { semana: s1 })).s, 409);
+  await pide('generar', { semana: s1 }); await pide('publicar', { semana: s1, conHuecos: true }); await pide('rotacion', { semana: s1, accion: 'activar' });
+  const s2 = M.sumaDias(s1, 7), ver = async (s) => (await pide(`estado?semana=${s}`)).d;
+  await pide('generar', { semana: s2 }); let d = await ver(s2); assert.equal(d.fueraDeRotacion, 0); await pide('publicar', { semana: s2, conHuecos: true });
+  const otra = d.rotacion.anillo.find((k) => k.startsWith('m9|')), quien = d.rotacion.filas.find((f) => !f.fijo && f.plazas[0].startsWith('m1-2|'));
+  await pide('rotacion', { semana: s2, empleadoId: quien.empleadoId, plaza: otra }); d = await ver(s2); assert.equal(d.fueraDeRotacion, 2); assert.ok(d.publicada);
+  assert.equal((await pide('rehacer', { semana: s2 })).s, 200); d = await ver(s2); assert.equal(d.publicada, null); assert.equal(d.fueraDeRotacion, 0);
+  assert.ok(d.turnos.filter((t) => t.empleadoId === quien.empleadoId && t.fecha >= s2).every((t) => t.puestoId === 'm9')); assert.equal((await pide('publicar', { semana: s2, conHuecos: true })).s, 200);
+});
