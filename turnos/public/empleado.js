@@ -23,15 +23,13 @@ function pintar() {
 const companeros = (t) => S.equipo.filter((x) => x.fecha === t.fecha && x.inicio < (t.fin <= t.inicio ? '24' : t.fin) && (x.fin <= x.inicio ? '24' : x.fin) > t.inicio);
 const PINTA = {
   hoy() {
-    const t = S.turnos.find((x) => fin(x) > ahora()), f = S.fichaje;
+    const t = S.turnos.find((x) => fin(x) > ahora());
     const cuando = t && (t.fecha === S.hoy ? 'Hoy' : t.fecha === mas(S.hoy, 1) ? 'Mañana' : mayus(diaLargo(t.fecha)));
     const c = t ? companeros(t) : [];
     const llama = S.ofertas.filter((o) => o.estado === 'enviada').length;
     return `<h1>Hola, ${esc(S.yo.nombre.split(' ')[0])}</h1>
       ${llama ? `<button class="opcion" data-a="vista" data-v="avisos"><span class="crece"><b>${llama === 1 ? 'Hay un turno disponible para ti' : `Hay ${llama} turnos disponibles para ti`}</b>Se lo queda quien acepte primero</span></button>` : ''}
       ${t ? `<div class="senal"><p><b>${cuando}</b>${pendiente(t) ? ', pendiente de aprobar' : ''}</p><p class="hora">${t.inicio}</p><p>${esc(t.puesto)}, hasta las ${t.fin}</p><p class="gente">${c.length ? `Con ${c.map((x) => esc(x.nombre)).join(', ')}` : 'Sin compañeros asignados a esa hora'}</p></div>` : '<p class="vacio-txt">No tienes turnos publicados. Te avisaremos cuando salga el próximo cuadrante.</p>'}
-      <section><div class="fila"><h2 class="crece">Fichaje</h2><span class="marca ${{ trabajando: 'ok', pausa: 'ojo' }[f.estado] || ''}">${{ fuera: 'Fuera', trabajando: `Desde las ${hora(f.entrada)}`, pausa: 'En pausa' }[f.estado]}</span></div>
-      <div class="fichar">${f.estado === 'fuera' ? '<button class="pri" data-a="fichar" data-v="entrada">Fichar entrada</button>' : f.estado === 'pausa' ? '<button class="pri" data-a="fichar" data-v="reanudar">Volver de la pausa</button><button data-a="fichar" data-v="salida">Fichar salida</button>' : '<button data-a="fichar" data-v="pausa">Empezar pausa</button><button class="pri" data-a="fichar" data-v="salida">Fichar salida</button>'}</div></section>
       ${!S.yo.pushActivo ? '<section><h2>Recibe tu horario en este móvil</h2><p>Activa los avisos para saber al momento cuándo se publica el cuadrante o cambia un turno.</p><button data-a="push">Activar avisos</button></section>' : ''}`;
   },
   turnos() {
@@ -43,20 +41,19 @@ const PINTA = {
   avisos() {
     const ab = S.ofertas, reciben = S.cambios.filter((c) => !c.mio && c.estado === 'companero'), otros = S.cambios.filter((c) => !reciben.includes(c)).slice(0, 8);
     const EST = { companero: ['ojo', 'Espera a tu compañero'], responsable: ['ojo', 'Espera aprobación'], aprobado: ['ok', 'Aprobado'], rechazado: ['mal', 'Rechazado'], anulado: ['', 'Anulado'], caducado: ['', 'Caducado'] };
-    return `<h1>Avisos</h1>${ab.length ? `<section><h2>Turnos disponibles</h2><ul class="lista">${ab.map((o) => `<li class="pila"><div><b>${describe(o.turno)}</b><br><span class="gris fino">${esc(o.motivos.join('. '))}</span></div>${o.estado === 'aceptada' ? '<span class="marca ojo">Aceptado, espera la aprobación</span>' : `<div class="fichar"><button data-a="oferta" data-id="${o.id}" data-v="rechazar">No puedo</button><button class="pri" data-a="oferta" data-id="${o.id}" data-v="aceptar">Aceptar turno</button></div>`}</li>`).join('')}</ul></section>` : ''}
-      ${reciben.length ? `<section><h2>Te proponen un cambio</h2><ul class="lista">${reciben.map((c) => `<li class="pila"><div><b>${esc(c.de)}</b><br>Tú harías: ${describe(c.turno)}${c.porTurno ? `<br>Dejarías: ${describe(c.porTurno)}` : ''}</div><div class="fichar"><button data-a="cambio" data-id="${c.id}" data-v="rechazar">Rechazar</button><button class="pri" data-a="cambio" data-id="${c.id}" data-v="aceptar">Aceptar cambio</button></div></li>`).join('')}</ul></section>` : ''}
+    return `<h1>Avisos</h1>${ab.length ? `<section><h2>Turnos disponibles</h2><ul class="lista">${ab.map((o) => `<li class="pila"><div><b>${describe(o.turno)}</b><br><span class="gris fino">${esc(o.motivos.join('. '))}</span></div>${o.estado === 'aceptada' ? '<span class="marca ojo">Aceptado, espera la aprobación</span>' : `<div class="dos"><button data-a="oferta" data-id="${o.id}" data-v="rechazar">No puedo</button><button class="pri" data-a="oferta" data-id="${o.id}" data-v="aceptar">Aceptar turno</button></div>`}</li>`).join('')}</ul></section>` : ''}
+      ${reciben.length ? `<section><h2>Te proponen un cambio</h2><ul class="lista">${reciben.map((c) => `<li class="pila"><div><b>${esc(c.de)}</b><br>Tú harías: ${describe(c.turno)}${c.porTurno ? `<br>Dejarías: ${describe(c.porTurno)}` : ''}</div><div class="dos"><button data-a="cambio" data-id="${c.id}" data-v="rechazar">Rechazar</button><button class="pri" data-a="cambio" data-id="${c.id}" data-v="aceptar">Aceptar cambio</button></div></li>`).join('')}</ul></section>` : ''}
       ${otros.length ? `<section><h2>Tus cambios</h2><ul class="lista">${otros.map((c) => `<li class="fila"><div class="crece">Con <b>${esc(c.mio ? c.con : c.de)}</b><br><span class="fino">${describe(c.turno)}${c.porTurno ? ` por ${describe(c.porTurno)}` : ''}${c.motivo ? `. ${esc(c.motivo)}` : ''}</span></div><div><span class="marca ${EST[c.estado][0]}">${EST[c.estado][1]}</span>${c.mio && ['companero', 'responsable'].includes(c.estado) ? `<br><button class="enlace fino" data-a="cambio" data-id="${c.id}" data-v="retirar">Retirar</button>` : ''}</div></li>`).join('')}</ul></section>` : ''}
       <section><h2>Mensajes</h2>${S.avisos.length ? `<ul class="lista">${S.avisos.map((a) => `<li><b>${a.leido ? '' : '<span class="punto" style="--c:var(--peligro)" title="Nuevo"></span> '}${esc(a.titulo)}</b> <span class="gris fino">${corta(fechaTs(a.ts))} ${hora(a.ts)}</span><br>${esc(a.texto)}</li>`).join('')}</ul>` : '<p class="vacio-txt">Aquí verás el cuadrante publicado y cualquier cambio en tus turnos.</p>'}</section>`;
   },
   mas() {
     const TIP = { libre: 'No trabajas', vacaciones: 'Vacaciones', baja: 'Baja', permiso: 'Permiso', falta: 'Falta' }, EST = { pendiente: ['ojo', 'Pendiente'], aprobada: ['ok', 'Aprobada'], rechazada: ['mal', 'No aprobada'], anulada: ['', 'Anulada'] }, k = S.canalesServidor;
-    return `<h1>Ausencias y mis datos</h1><section><p><b>${S.yo.vacaciones} de ${S.yo.vacacionesTotal}</b> días naturales de vacaciones aprobados este año.</p><div class="fichar"><button class="pri" data-a="pedir">Pedir días</button><button data-a="baja">No puedo ir a trabajar</button></div>
+    return `<h1>Ausencias y mis datos</h1><section><p><b>${S.yo.vacaciones} de ${S.yo.vacacionesTotal}</b> días naturales de vacaciones aprobados este año.</p><div class="dos"><button class="pri" data-a="pedir">Pedir días</button><button data-a="baja">No puedo ir a trabajar</button></div>
       ${S.ausencias.length ? `<ul class="lista">${S.ausencias.map((a) => `<li class="fila"><div class="crece"><b>${TIP[a.tipo]}</b><br>${corta(a.desde)} al ${corta(a.hasta)}</div><div><span class="marca ${EST[a.estado][0]}">${EST[a.estado][1]}</span>${a.estado === 'pendiente' ? `<br><button class="enlace fino" data-a="anular" data-id="${a.id}">Retirar</button>` : ''}</div></li>`).join('')}</ul>` : ''}</section>
       <section><h2>Cómo quieres recibir los avisos</h2><p class="gris fino">Tú decides. El email y el WhatsApp personales solo se usan si los activas, y puedes quitarlos cuando quieras.</p>
       <label class="casilla"><input type="checkbox" data-c="push" ${S.yo.pushActivo ? 'checked' : ''}> Avisos en este móvil</label>
       <label class="casilla"><input type="checkbox" data-c="email" ${S.yo.canales.email ? 'checked' : ''} ${k.email && S.yo.email ? '' : 'disabled'}> Email ${S.yo.email ? esc(S.yo.email) : '(tu responsable no lo ha añadido)'}${k.email ? '' : ', no disponible'}</label>
       <label class="casilla"><input type="checkbox" data-c="whatsapp" ${S.yo.canales.whatsapp ? 'checked' : ''} ${k.whatsapp && S.yo.telefono ? '' : 'disabled'}> WhatsApp ${S.yo.telefono ? esc(S.yo.telefono) : '(tu responsable no lo ha añadido)'}${k.whatsapp ? '' : ', no disponible'}</label></section>
-      <section><h2>Mi registro de jornada</h2>${S.jornadas.length ? `<ul class="lista">${S.jornadas.map((j) => `<li class="fila"><span class="crece">${mayus(diaTxt(fechaTs(j.entrada)))}: ${hora(j.entrada)}–${j.salida ? hora(j.salida) : 'abierta'}${j.corregida ? ' <span class="marca">Corregida</span>' : ''}</span><b>${j.min == null ? '' : hh(j.min)}</b></li>`).join('')}</ul>` : '<p class="gris">Sin jornadas en los últimos 35 días.</p>'}</section>
       <button class="enlace" data-a="salir">Cerrar sesión en este móvil</button>`;
   },
 };
@@ -73,7 +70,7 @@ const cerrar = '<button type="button" data-a="cerrar">Cancelar</button>';
 const A = {
   async vista(d) { vista = d.v; pintar(); scrollTo(0, 0); if (vista === 'avisos' && S.avisos.some((a) => !a.leido)) setTimeout(() => api('leido', {}).catch(() => {}), 2500); },
   semana(d) { dia = mas(lunesDe(dia), Number(d.n)); if (dia < S.hoy && lunesDe(S.hoy) === dia) dia = S.hoy; pintar(); },
-  fichar: (d) => hacer('fichar', { tipo: d.v }, { entrada: 'Entrada fichada', salida: 'Salida fichada', pausa: 'Pausa empezada', reanudar: 'Pausa terminada' }[d.v] + ` a las ${hora(ahora())}`),
+
   push: () => activarPush(true),
   oferta: (d) => hacer(`ofertas/${d.id}`, { respuesta: d.v }, d.v === 'aceptar' ? 'Turno aceptado. Falta la aprobación' : 'De acuerdo, buscaremos a otra persona'),
   cambio: (d) => hacer(`cambios/${d.id}`, { accion: d.v }, { aceptar: 'Aceptado. Falta la aprobación de tu responsable', rechazar: 'Cambio rechazado', retirar: 'Solicitud retirada' }[d.v]),

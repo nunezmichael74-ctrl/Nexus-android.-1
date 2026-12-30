@@ -22,11 +22,11 @@ const sSmtp = net.createServer((s) => { // SMTP mínimo
 const escucha = (s) => new Promise((ok) => s.listen(0, '127.0.0.1', () => ok(s.address().port)));
 const espera = async (fn) => { for (let i = 0; i < 80; i++) { if (fn()) return; await new Promise((r) => setTimeout(r, 25)); } assert.fail('No llegó a tiempo'); };
 
-const M = require('../lib/motor'), F = require('../lib/fichaje');
+const M = require('../lib/motor'), H = require('../lib/horas');
 let app, url, token, pPush;
 const pide = async (ruta, body, cred = token) => { const r = await fetch(`${url}/api/${ruta}`, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${cred}` }, body: body && JSON.stringify(body) }); const txt = await r.text(); let d; try { d = JSON.parse(txt); } catch { d = txt; } return { s: r.status, d }; };
 const ok = async (...a) => { const r = await pide(...a); assert.equal(r.s, 200, JSON.stringify(r.d)); return r.d; };
-const hoy = F.fechaLocal(Date.now()), sem = M.sumaDias(M.lunesDe(hoy), 7), f = (d) => M.sumaDias(sem, d);
+const hoy = H.fechaLocal(Date.now()), sem = M.sumaDias(M.lunesDe(hoy), 7), f = (d) => M.sumaDias(sem, d);
 const est = (s = sem) => ok(`panel/estado?semana=${s}`);
 let P = {}; // nombre -> empleado
 
@@ -133,28 +133,15 @@ test('vacaciones: solicitud, aprobación y el cuadrante las respeta', async () =
   const s = await est(l2); assert.equal(s.resumen.faltan, 0); assert.ok(!s.turnos.filter((t) => t.fecha >= l2).some((t) => t.empleadoId === P.Bea.id));
 });
 
-test('fichaje: orden correcto, corrección con rastro y horas para nómina', async () => {
-  const c = P.Ana.codigo;
-  assert.equal((await pide('yo/fichar', { tipo: 'salida' }, c)).s, 409);
-  await ok('yo/fichar', { tipo: 'entrada' }, c);
-  assert.equal((await pide('yo/fichar', { tipo: 'entrada' }, c)).s, 409);
-  await ok('yo/fichar', { tipo: 'pausa' }, c); await ok('yo/fichar', { tipo: 'reanudar' }, c); await ok('yo/fichar', { tipo: 'salida' }, c);
-  // Mes pasado, semana completa: 5 jornadas de 9 h = 45 h -> 40 ordinarias + 5 extra
-  const d = new Date(), mes0 = new Date(d.getFullYear(), d.getMonth() - 1, 8), l = M.lunesDe(F.fechaLocal(+mes0)), ts = (n, h) => { const [y, m, x] = M.sumaDias(l, n).split('-').map(Number); return +new Date(y, m - 1, x, h); };
-  assert.equal((await pide('panel/fichajes', { empleadoId: P.Ana.id, entrada: ts(0, 6), salida: ts(0, 15), motivo: '' })).s, 400);
-  for (let n = 0; n < 5; n++) await ok('panel/fichajes', { empleadoId: P.Ana.id, entrada: ts(n, 6), salida: ts(n, 15), motivo: 'Fallo del terminal' });
-  assert.equal((await pide('panel/fichajes', { empleadoId: P.Ana.id, entrada: ts(0, 10), salida: ts(0, 12), motivo: 'Solapada' })).s, 409);
-  const mes = F.fechaLocal(ts(4, 6)).slice(0, 7), fs2 = await ok(`panel/fichajes?mes=${mes}`), n = fs2.nomina.find((x) => x.empleadoId === P.Ana.id);
-  if (F.fechaLocal(ts(0, 6)).startsWith(mes)) { assert.equal(n.real, 45 * 60); assert.equal(n.ordinarias, 40 * 60); }
-  assert.equal(n.extra, 5 * 60);
-  await ok('panel/fichajes', { id: fs2.sesiones[0].id, entrada: fs2.sesiones[0].entrada, salida: fs2.sesiones[0].salida - 3600000, motivo: 'Salió antes' });
-  const csv = await ok(`panel/registro.csv?mes=${mes}`); assert.match(csv, /Salió antes \(antes /); assert.match(csv, /;8;/);
-  assert.match(await ok(`panel/nomina.csv?mes=${mes}`), /Ana;40;/);
-  // El fichero solo crece y se reconstruye igual al reiniciar
-  const r2 = new F.Registro(path.join(dir, 'fichajes.jsonl')); assert.deepEqual([...r2.sesiones], [...app.registro.sesiones]);
+test('sin fichaje: no hay forma de registrar entradas ni salidas; horas según lo publicado', async () => {
+  for (const tipo of ['entrada', 'salida', 'pausa']) assert.equal((await pide('yo/fichar', { tipo }, P.Ana.codigo)).s, 404);
+  assert.equal((await pide('panel/fichajes', { empleadoId: P.Ana.id })).s, 404); assert.equal((await pide('panel/registro.csv?mes=2030-01')).s, 404);
+  const yo = await ok('yo/estado', null, P.Ana.codigo); assert.ok(!('fichaje' in yo) && !('jornadas' in yo)); assert.ok(!('fichajes' in await est()));
+  const mes = sem.slice(0, 7); assert.ok((await ok(`panel/horas?mes=${mes}`)).find((x) => x.empleadoId === P.Ana.id));
+  assert.match(await ok(`panel/horas.csv?mes=${mes}`), /Ana;40;/); assert.ok(!fs.existsSync(path.join(dir, 'fichajes.jsonl')));
 });
 
-test('quitar a alguien del equipo: anula su código, libera turnos y conserva sus fichajes', async () => {
+test('quitar a alguien del equipo: anula su código, libera turnos y borra su contacto', async () => {
   await ok(`panel/empleados/${P.Bea.id}`, { accion: 'desactivar' });
   assert.equal((await pide('yo/estado', null, P.Bea.codigo)).s, 401);
   const s = await est(); assert.ok(!s.turnos.some((t) => t.empleadoId === P.Bea.id)); assert.equal(s.empleados.find((e) => e.id === P.Bea.id).email, '');

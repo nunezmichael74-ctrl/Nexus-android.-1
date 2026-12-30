@@ -81,10 +81,11 @@ test('un festivo solo se trabaja a mano y cuenta entero como horas extra', async
   assert.equal((await pide('publicar', { semana: l5, conHuecos: true })).s, 200);
   assert.equal((await pide('ofertas', { turnoId: libre.id })).s, 200);
 });
-test('la nómina separa las horas trabajadas en festivo', () => {
-  const F2 = require('../lib/fichaje'), e = { id: 'a', nombre: 'A', horasSemana: 40 };
-  const ses = (d, h) => ({ id: d, emp: 'a', entrada: new Date(`${d}T07:00:00`).getTime(), salida: new Date(`${d}T${h}:00:00`).getTime(), pausas: [] });
-  const registro = { sesiones: new Map(['2030-07-01', '2030-07-02', '2030-07-03', '2030-07-04', '2030-07-05'].map((d) => [d, ses(d, d.endsWith('05') ? 16 : 15)])), deTurno: () => null };
-  const [f] = F2.nomina({ reglas: {}, festivos: ['2030-07-03'], empleados: [e], turnos: [], ausencias: [] }, registro, '2030-07', () => true);
-  assert.deepEqual([f.real, f.ordinarias, f.extra, f.festivo], [2460, 1920, 540, 480]);
+test('horas del mes: festivo todo extra, exceso semanal, y no suman ausencias ni borradores', () => {
+  const H = require('../lib/horas'), e = { id: 'a', nombre: 'A', horasSemana: 40 };
+  const t = (d, fin = '15:00') => ({ id: d, fecha: `2030-07-${d}`, inicio: '07:00', fin, pausa: 15, empleadoId: 'a' });
+  const turnos = [t('01'), t('02'), t('03'), t('04'), t('05', '16:00'), t('08'), t('15')];
+  const ausencias = [{ empleadoId: 'a', tipo: 'falta', desde: '2030-07-08', hasta: '2030-07-08', estado: 'aprobada' }];
+  const [f] = H.resumenMes({ reglas: {}, festivos: ['2030-07-03'], empleados: [e], turnos, ausencias }, '2030-07', (x) => x.fecha < '2030-07-15');
+  assert.deepEqual([f.turnos, f.horas, f.ordinarias, f.extra, f.festivo, f.faltas, f.revisar.length], [5, 2460, 1920, 540, 480, 1, 1]);
 });

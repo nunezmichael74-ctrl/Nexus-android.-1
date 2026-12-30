@@ -1,10 +1,10 @@
 # Nexus Turnos
 
 Planificación de turnos para almacén y transporte: cuadrante automático, cobertura de bajas, cambios entre
-compañeros, avisos, fichaje y horas para nómina.
+compañeros, avisos y horas del mes. No registra entradas ni salidas.
 
-- **`/panel`** (responsable, con PIN): cuadrante, bajas, cambios, fichaje, equipo y ajustes.
-- **`/`** (empleado, con código personal): horario, compañeros, fichaje, ofertas, cambios y vacaciones. Se instala
+- **`/panel`** (responsable, con PIN): cuadrante, bajas, cambios, horas, equipo y ajustes.
+- **`/`** (empleado, con código personal): horario, compañeros, ofertas, cambios y vacaciones. Se instala
   en el móvil desde el navegador (en iPhone: Compartir → «Añadir a pantalla de inicio»).
 
 ## Probarla
@@ -27,7 +27,7 @@ La demo guarda sus datos aparte, en `data/demo`; bórrela para empezar de cero. 
 | Conflictos | Detecta solapes, descansos, horas, noches, habilidades, ausencias y huecos; propone solución para cada uno. Con conflictos no se puede publicar. Una semana publicada no admite cambios que incumplan. |
 | Cambios | El empleado solo ve cambios válidos. Se vuelve a validar cuando acepta el compañero y cuando aprueba el responsable. |
 | Avisos | Push, email y WhatsApp. El aviso queda siempre en la app aunque falle un canal. |
-| Fichaje | Previsto frente a real, retrasos y olvidos. Las correcciones exigen motivo y conservan el original. CSV de horas y de registro de jornada. |
+| Horas | Horas del mes por persona según las semanas publicadas: ordinarias, extra, festivo, noche y ausencias, con descarga en CSV. Son horas **planificadas**: no sustituyen al registro diario de jornada que la empresa debe llevar (art. 34.9 ET). |
 
 **Sobre la «IA»**: es un motor de optimización con restricciones (`lib/motor.js`), no un modelo de lenguaje. Para
 cumplir la ley es lo adecuado: aplica las reglas siempre igual, explica cada decisión y no envía datos a terceros.
@@ -38,13 +38,13 @@ Una instalación nueva arranca con `plantillas/almacen-14-muelles.json`: puestos
 
 - **Muelles**: vista semanal por muelle, con los camiones previstos de la semana. Los muelles de cada puesto se indican en Ajustes.
 - **Puesto y turno habituales** de cada persona (en Equipo): el generador los respeta y solo pone a otra persona si falta la titular.
-- **Festivos** (en Ajustes): el generador no planifica turnos y cada uno resta un día de contrato. Para trabajar un festivo, pulsa su casilla en el Cuadrante y asigna a alguien, o deja el turno sin asignar y ofrécelo al equipo tras publicar. Todas esas horas cuentan como extra y salen en su propia columna de la nómina.
+- **Festivos** (en Ajustes): el generador no planifica turnos y cada uno resta un día de contrato. Para trabajar un festivo, pulsa su casilla en el Cuadrante y asigna a alguien, o deja el turno sin asignar y ofrécelo al equipo tras publicar. Todas esas horas cuentan como extra y salen en su propia columna de Horas.
   La plantilla trae el calendario de 2027 de la ciudad de Girona: 12 festivos de Cataluña (Orden EMT/52/2026) y 2 locales, 26 de julio y 29 de octubre. Actualízalo cada año.
 - **Cargar archivo**: con la app sin equipo ni turnos, el panel admite un JSON con `empleados`, `ausencias`, `turnos` y `volumenes`. Contiene datos personales: no lo subas al repositorio.
 
 Los turnos son de 8 horas. Para hacer horas extra, alarga el turno o añade otro: el panel cuenta lo que pasa del contrato semanal y no deja publicar una semana que supere los topes de Ajustes.
 
-Una ausencia «Sin concretar» bloquea esos días, pero no suma en la nómina hasta indicar su motivo en Bajas y ausencias.
+Una ausencia «Sin concretar» bloquea esos días, pero no suma en Horas hasta indicar su motivo en Bajas y ausencias.
 
 ## Reglas aplicadas
 
@@ -60,7 +60,6 @@ Valores iniciales, del Estatuto de los Trabajadores (RDL 2/2015). En **Ajustes**
 | Horas extra | 80 al año; ninguna en semanas con noches ni a menores | 35.2, 36.1, 6.3 |
 | Noches | 2 semanas seguidas salvo voluntarios; menores, ninguna | 36.3, 6.2 |
 | Tiempo parcial | Solo las complementarias pactadas | 12 |
-| Registro de jornada | Entrada y salida diarias, 4 años | 34.9 |
 
 **Contraste estos valores con su convenio y con el [texto consolidado del BOE](https://www.boe.es/buscar/act.php?id=BOE-A-2015-11430)**
 antes de usarla en producción. La aplicación ayuda a cumplir, no sustituye a la asesoría laboral.
@@ -97,17 +96,17 @@ docker compose up -d
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_TEMPLATE`, `WHATSAPP_LANG` | Activan WhatsApp (Cloud API de Meta, de pago). Necesita una plantilla aprobada con `{{1}}` = nombre y `{{2}}` = texto. `WHATSAPP_API` permite fijar otra versión |
 | `TRUST_PROXY` | `1` solo si hay un proxy delante |
 
-**Copias de seguridad**: `deploy/copia.sh` guarda la carpeta de datos (`estado.json`, `fichajes.jsonl`, `vapid.json`).
+**Copias de seguridad**: `deploy/copia.sh` guarda la carpeta de datos (`estado.json`, `vapid.json`).
 
 ## Protección de datos
 
 - El email y el WhatsApp personales solo se usan si el empleado los activa en su app; puede quitarlos cuando quiera.
 - Los compañeros ven nombre, puesto y horario; nunca el motivo de una ausencia. No hay campo para diagnósticos.
-- Sin geolocalización ni biometría. El fichaje se hace con el código personal, desde cualquier lugar.
-- Al quitar a alguien se borran su email y teléfono, y se conservan sus fichajes. Avisos y ofertas se borran a los 90 días.
+- Sin fichaje, geolocalización ni biometría.
+- Al quitar a alguien se borran su email y teléfono, y se conservan sus turnos pasados. Avisos y ofertas se borran a los 90 días.
 
 ## Límites técnicos
 
 Un solo centro y un solo PIN de responsable. Los datos van en ficheros: adecuado para un equipo de hasta unas
-100 personas; para más, conviene migrar a base de datos. La nómina se exporta en CSV genérico, no en el formato de un
-programa concreto.
+100 personas; para más, conviene migrar a base de datos. Las horas se exportan en CSV genérico, no en el formato de un
+programa de nóminas concreto.

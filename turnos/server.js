@@ -1,9 +1,9 @@
 'use strict';
 /*
  * Nexus Turnos · servidor
- *   /panel  responsable (PIN): cuadrante, bajas, cambios, fichaje, equipo y ajustes
- *   /       empleado (código personal): su horario, fichar, ofertas, cambios y ausencias
- * Datos en DATA_DIR: estado.json (escritura atómica), fichajes.jsonl (solo se añade) y vapid.json.
+ *   /panel  responsable (PIN): cuadrante, bajas, cambios, horas, equipo y ajustes
+ *   /       empleado (código personal): su horario, ofertas, cambios y ausencias
+ * Datos en DATA_DIR: estado.json (escritura atómica) y vapid.json.
  */
 process.env.TZ = process.env.TZ || 'Europe/Madrid';
 const http = require('http');
@@ -11,7 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const M = require('./lib/motor');
-const F = require('./lib/fichaje');
+const H = require('./lib/horas');
 const crearCanales = require('./lib/avisos');
 const { suscripcionValida } = crearCanales;
 
@@ -23,7 +23,7 @@ const ADMIN_PIN = process.env.ADMIN_PIN ? String(process.env.ADMIN_PIN) : String
 if (!process.env.ADMIN_PIN) console.log(`ADMIN_PIN no definido. PIN del panel solo para esta ejecución: ${ADMIN_PIN}`);
 
 const ahora = () => Date.now();
-const hoy = () => F.fechaLocal(ahora());
+const hoy = () => H.fechaLocal(ahora());
 const nuevoId = () => crypto.randomBytes(6).toString('hex');
 const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const nuevoCodigo = () => Array.from({ length: 10 }, () => ALFABETO[crypto.randomInt(ALFABETO.length)]).join('');
@@ -35,7 +35,6 @@ if (fs.existsSync(FICHERO)) estado = { ...structuredClone(VACIO), ...JSON.parse(
 else estado = { ...structuredClone(VACIO), ...(process.env.DEMO ? require('./lib/demo')(nuevoCodigo) : {
 ...(process.env.PLANTILLA === 'vacia' ? {} : require('./plantillas/almacen-14-muelles.json')),
 }) };
-const registro = new F.Registro(path.join(DATA_DIR, 'fichajes.jsonl'));
 const canales = crearCanales(DATA_DIR);
 let version = ahora();
 
@@ -56,8 +55,8 @@ const nombre = (id) => (emp(id) || { nombre: 'Persona eliminada' }).nombre;
 const publicada = (t) => !!estado.semanas[M.lunesDe(t.fecha)];
 const puesto = (id) => (estado.puestos.find((p) => p.id === id) || { nombre: 'Puesto eliminado' }).nombre;
 const describe = (t) => `${M.etiqueta(t)}, ${puesto(t.puestoId)}`;
-const terminado = (t) => F.instantes(t).fin <= ahora();
-const empezado = (t) => F.instantes(t).ini <= ahora();
+const terminado = (t) => H.instantes(t).fin <= ahora();
+const empezado = (t) => H.instantes(t).ini <= ahora();
 
 function limpiar() {
   const viejo = M.sumaDias(hoy(), -1461), corte = ahora() - 90 * 86400000;
@@ -66,7 +65,6 @@ function limpiar() {
   estado.ofertas = estado.ofertas.filter((o) => o.creada > corte);
   estado.cambios = estado.cambios.filter((c) => c.creado > corte);
   estado.avisos = estado.avisos.filter((a) => a.ts > corte);
-  registro.purgar(ahora() - 4 * 366 * 86400000);
 }
 /** Cierra ofertas y cambios cuyo turno ya pasó. */
 function caducar() {
@@ -138,7 +136,7 @@ const anularCambios = (turnoId) => { for (const c of estado.cambios) if (['compa
 function aplicarAusencia(a) {
   const libres = [];
   for (const t of estado.turnos) {
-    if (t.empleadoId !== a.empleadoId || t.fecha < a.desde || t.fecha > a.hasta || terminado(t) || registro.deTurno(t.id, a.empleadoId)) continue;
+    if (t.empleadoId !== a.empleadoId || t.fecha < a.desde || t.fecha > a.hasta || terminado(t)) continue;
     cerrarOferta(t.id); anularCambios(t.id);
     t.empleadoId = null; libres.push(t);
   }
@@ -159,7 +157,6 @@ function asignar(t, empId) {
   if (t.empleadoId === empId) return;
   const e = empId && emp(empId), pub = publicada(t), antes = t.empleadoId;
   exigir(!empId || (e && e.activo !== false), 'No existe esa persona', 404);
-  exigir(!antes || !registro.deTurno(t.id, antes), 'Ese turno ya tiene fichajes: no se puede reasignar', 409);
   if (e && pub) {
     const b = M.bloqueos(M.alAsignar(ctx(), e, [t]));
     exigir(!b.length, b.length ? `No se puede asignar a ${e.nombre}: ${b[0].texto}` : '', 409);
@@ -252,7 +249,7 @@ function guardarAjustes(b) {
   estado.cobertura = estado.cobertura.filter((c) => estado.puestos.some((p) => p.id === c.puestoId) && estado.tipos.some((t) => t.id === c.tipoId));
   if (b.reglas) {
     // Los límites impiden configurar menos protección que el mínimo legal
-    const L = { jornadaCompleta: [1, 40], maxSemana: [1, 60], maxDia: [1, 12], descansoJornadas: [12, 24], descansoSemanal: [36, 96], maxExtraAnual: [0, 80], horasAnuales: [1, 1826], semanasNoche: [1, 2], pausaMin: [15, 120], recargoExtra: [1, 5], vacaciones: [30, 60], margenFichaje: [0, 60], candidatosOferta: [1, 20] };
+    const L = { jornadaCompleta: [1, 40], maxSemana: [1, 60], maxDia: [1, 12], descansoJornadas: [12, 24], descansoSemanal: [36, 96], maxExtraAnual: [0, 80], horasAnuales: [1, 1826], semanasNoche: [1, 2], pausaMin: [15, 120], recargoExtra: [1, 5], vacaciones: [30, 60], candidatosOferta: [1, 20] };
     const n = { ...estado.reglas };
     for (const [k, [a, z]] of Object.entries(L)) if (b.reglas[k] !== undefined) n[k] = numero(b.reglas[k], a, z, k);
     if (b.reglas.pausaPagada !== undefined) n.pausaPagada = !!b.reglas.pausaPagada;
@@ -276,7 +273,7 @@ function vistaPanel(sem) {
     ofertas: estado.ofertas.filter((o) => VIVAS.includes(o.estado) || o.creada > ahora() - 7 * 86400000).map((o) => ({ ...o, turno: estado.turnos.find((t) => t.id === o.turnoId) || null })).reverse(),
     cambios: estado.cambios.filter((x) => ['companero', 'responsable'].includes(x.estado) || x.creado > ahora() - 14 * 86400000)
       .map((x) => ({ ...x, turno: estado.turnos.find((t) => t.id === x.turnoId) || null, porTurno: estado.turnos.find((t) => t.id === x.porTurnoId) || null, problema: x.estado === 'responsable' ? comprobarCambio(x) : null })).reverse(),
-    fichajes: F.panelHoy(estado, registro, publicada), canales: canales.disponibles,
+    canales: canales.disponibles,
     envios: estado.avisos.slice(-40).reverse().map(({ empleadoId, titulo, ts, leido, canales: k }) => ({ empleadoId, titulo, ts, leido, canales: k })),
   };
 }
@@ -285,8 +282,6 @@ function vistaEmpleado(e) {
   const visibles = estado.turnos.filter((t) => t.fecha >= desde && t.fecha <= hasta && publicada(t));
   // De los compañeros solo se ve nombre, puesto y horario; nunca el motivo de una ausencia.
   const limpio = (t) => ({ id: t.id, fecha: t.fecha, inicio: t.inicio, fin: t.fin, pausa: t.pausa, puesto: puesto(t.puestoId), tipoId: t.tipoId });
-  const s = registro.abierta(e.id);
-  const ini = ahora() - 35 * 86400000;
   return {
     version, hoy: hoy(), ahora: ahora(), empresa: estado.empresa, clavePush: canales.clavePublica, canalesServidor: canales.disponibles,
     yo: { id: e.id, nombre: e.nombre, email: e.email, telefono: e.telefono, horasSemana: e.horasSemana, canales: e.canales, pushActivo: !!e.push, vacaciones: diasVacaciones(e.id, hoy().slice(0, 4)), vacacionesTotal: r.vacaciones },
@@ -304,9 +299,6 @@ function vistaEmpleado(e) {
     }).reverse(),
     ausencias: estado.ausencias.filter((a) => a.empleadoId === e.id && a.hasta >= M.sumaDias(hoy(), -90)).map(({ id, tipo, desde: d, hasta: h, estado: x }) => ({ id, tipo, desde: d, hasta: h, estado: x })).reverse(),
     avisos: estado.avisos.filter((a) => a.empleadoId === e.id).slice(-30).reverse().map(({ id, titulo, texto: x, ts, leido }) => ({ id, titulo, texto: x, ts, leido })),
-    fichaje: { estado: F.estadoSesion(s), entrada: s && s.entrada, min: s ? F.minTrabajados(s, r) : 0 },
-    jornadas: [...registro.sesiones.values()].filter((x) => x.emp === e.id && x.entrada > ini).sort((a, b) => b.entrada - a.entrada)
-      .map((x) => ({ entrada: x.entrada, salida: x.salida, min: x.salida ? F.minTrabajados(x, r) : null, corregida: x.correcciones.length > 0 })),
   };
 }
 
@@ -362,14 +354,14 @@ const panel = {
       const c = lista().find((x) => x.nivel !== 'aviso' && !x.festivo && x.solucion && !vistos.has(x.nivel + x.texto));
       if (!c) break;
       vistos.add(c.nivel + c.texto);
-      try { dar(c); } catch (err) { if (!(err instanceof Fallo)) throw err; } // p. ej. ya tiene fichajes: se deja como está
+      try { dar(c); } catch (err) { if (!(err instanceof Fallo)) throw err; } // si no se puede, se deja como está
     }
     return { resueltos: n };
   },
   'POST turnos': (_, b) => {
     let t = b.id && buscar(estado.turnos, b.id, 'el turno');
     if (b.borrar) {
-      exigir(t && !registro.deTurno(t.id, t.empleadoId), 'Ese turno ya tiene fichajes', 409);
+      exigir(t, 'No existe ese turno', 404);
       if (publicada(t)) asignar(t, null);
       cerrarOferta(t.id); estado.turnos = estado.turnos.filter((x) => x !== t); return;
     }
@@ -380,7 +372,6 @@ const panel = {
     const distinto = ['fecha', 'inicio', 'fin', 'pausa', 'puestoId'].some((k) => t[k] !== n[k]), dest = b.empleadoId || null;
     t.origen = 'manual';
     if (distinto) {
-      exigir(!registro.deTurno(t.id, t.empleadoId), 'Ese turno ya tiene fichajes', 409);
       const quien = t.empleadoId; const previo = describe(t);
       if (publicada(t) || estado.semanas[M.lunesDe(n.fecha)]) {
         const e = dest && emp(dest), v = e ? M.bloqueos(M.alAsignar(ctx(), e, [{ ...t, ...n }])) : [];
@@ -446,7 +437,7 @@ const panel = {
   'POST empleados/:id': (_, b, id) => {
     const e = buscar(estado.empleados, id, 'esa persona');
     if (b.accion === 'codigo') { e.codigo = nuevoCodigo(); e.push = null; return; }
-    if (b.accion === 'desactivar') { // se conservan sus fichajes (obligación legal), se borra el contacto
+    if (b.accion === 'desactivar') { // se conservan sus turnos pasados, se borra el contacto
       Object.assign(e, { activo: false, push: null, email: '', telefono: '', codigo: nuevoCodigo(), canales: { email: false, whatsapp: false } });
       for (const o of estado.ofertas) if (o.estado === 'aceptada' && o.aceptadaPor === id) cerrarOferta(o.turnoId);
       for (const t of estado.turnos) if (t.empleadoId === id && !empezado(t)) { t.empleadoId = null; anularCambios(t.id); if (publicada(t)) crearOferta(t, `${e.nombre} ya no está en el equipo`); }
@@ -476,42 +467,12 @@ const panel = {
     for (const [s, n] of Object.entries(b.volumenes || {})) estado.volumenes[lunes(s)] = Math.round(numero(n, 0, 100000, 'Camiones previstos'));
     return { empleados: ids.size, turnos: estado.turnos.length };
   },
-  'GET fichajes': (q) => {
-    const m = mes(q.get('mes')), r = reglas();
-    return { sesiones: [...registro.sesiones.values()].filter((s) => F.fechaLocal(s.entrada).startsWith(m)).sort((a, b) => b.entrada - a.entrada)
-      .map((s) => ({ id: s.id, empleadoId: s.emp, entrada: s.entrada, salida: s.salida, min: s.salida ? F.minTrabajados(s, r) : null, pausas: Math.round(F.minPausas(s, s.salida || ahora())), correcciones: s.correcciones })),
-    nomina: F.nomina(estado, registro, m, publicada).map((f) => ({ ...f, empleado: undefined, empleadoId: f.empleado.id })) };
-  },
-  'POST fichajes': (_, b) => {
-    const s = b.id ? registro.sesiones.get(b.id) : null; exigir(!b.id || s, 'No existe ese fichaje', 404);
-    const e = emp(s ? s.emp : b.empleadoId); exigir(e, 'No existe esa persona', 404);
-    const motivo = texto(b.motivo, 200); exigir(motivo.length >= 3, 'Explica el motivo de la corrección');
-    const en = numero(b.entrada, 1, ahora(), 'Entrada'), sa = numero(b.salida, 1, ahora(), 'Salida');
-    exigir(sa > en && sa - en <= 24 * 3600000, 'La salida debe ser posterior a la entrada (máximo 24 h)');
-    exigir(![...registro.sesiones.values()].some((x) => x.emp === e.id && x !== s && x.entrada < sa && (x.salida || ahora()) > en), 'Se solapa con otra jornada registrada', 409);
-    const t = !s && estado.turnos.find((x) => x.empleadoId === e.id && publicada(x) && !registro.deTurno(x.id, e.id) && Math.abs(F.instantes(x).ini - en) < 4 * 3600000);
-    registro.anotar({ t: 'correccion', id: s ? s.id : nuevoId(), emp: e.id, turno: s ? s.turno : t ? t.id : null, entrada: en, salida: sa, motivo, ts: ahora() });
-    avisar(e.id, 'Fichaje corregido', `${F.fechaLocal(en).split('-').reverse().join('/')}: de ${F.horaLocal(en)} a ${F.horaLocal(sa)}. Motivo: ${motivo}`);
-  },
+  'GET horas': (q) => H.resumenMes(estado, mes(q.get('mes')), publicada).map((f) => ({ ...f, empleado: undefined, empleadoId: f.empleado.id })),
 };
 
 // ---------------------------------------------------------------- acciones del empleado
 const yo = {
   'GET estado': (e) => vistaEmpleado(e),
-  'POST fichar': (e, b) => {
-    const s = registro.abierta(e.id), est = F.estadoSesion(s), ts = ahora();
-    if (b.tipo === 'entrada') {
-      exigir(!s, 'Ya habías fichado la entrada', 409);
-      const cerca = estado.turnos.filter((t) => t.empleadoId === e.id && publicada(t) && !registro.deTurno(t.id, e.id)).map((t) => ({ t, i: F.instantes(t) }))
-        .filter(({ i }) => ts > i.ini - 4 * 3600000 && ts < i.fin).sort((a, z) => Math.abs(a.i.ini - ts) - Math.abs(z.i.ini - ts))[0];
-      registro.anotar({ t: 'entrada', id: nuevoId(), emp: e.id, turno: cerca ? cerca.t.id : null, ts });
-    } else {
-      exigir(s, 'Primero ficha la entrada', 409);
-      const ok = { salida: true, pausa: est === 'trabajando', reanudar: est === 'pausa' }[b.tipo];
-      exigir(ok, 'Ese fichaje no corresponde ahora', 409);
-      registro.anotar({ t: b.tipo, id: s.id, ts });
-    }
-  },
   'POST ofertas/:id': (e, b, id) => {
     const o = buscar(estado.ofertas, id, 'la oferta'), c = o.candidatos.find((x) => x.empleadoId === e.id);
     exigir(c, 'Esa oferta no es para ti', 404);
@@ -629,10 +590,10 @@ async function api(req, res, u, op) {
   let r;
   if (ruta.startsWith('panel/')) {
     exigir((sesiones.get(portador(req)) || 0) > ahora(), 'Sesión caducada', 401);
-    const csv = /^panel\/(nomina|registro)\.csv$/.exec(ruta);
+    const csv = ruta === 'panel/horas.csv';
     if (csv && req.method === 'GET') {
       const m = mes(u.searchParams.get('mes'));
-      return responder(res, 200, csv[1] === 'nomina' ? F.csvNomina(estado, registro, m, publicada) : F.csvRegistro(estado, registro, m), 'text/csv; charset=utf-8', { 'Content-Disposition': `attachment; filename="${csv[1]}-${m}.csv"` });
+      return responder(res, 200, H.csvHoras(estado, m, publicada), 'text/csv; charset=utf-8', { 'Content-Disposition': `attachment; filename="horas-${m}.csv"` });
     }
     const [fn, id] = resolverRuta(panel, req.method, ruta.slice(6)); exigir(fn, 'No existe', 404);
     op.tocado = true; r = fn(u.searchParams, cuerpo, id);
@@ -665,4 +626,4 @@ const server = http.createServer(async (req, res) => {
 });
 
 if (require.main === module || process.env.DEMO) server.listen(PORT, () => console.log(`Nexus Turnos en http://localhost:${PORT}  ·  panel: http://localhost:${PORT}/panel`));
-module.exports = { server, estado: () => estado, registro };
+module.exports = { server, estado: () => estado };

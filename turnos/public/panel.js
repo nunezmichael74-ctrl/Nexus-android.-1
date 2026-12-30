@@ -1,5 +1,5 @@
 'use strict';
-let S = null, vista = 'cuadrante', semana = '', mesF = '', fichas = null, ocupado = false, pendiente = false;
+let S = null, vista = 'cuadrante', semana = '', mesF = '', horasMes = [], ocupado = false, pendiente = false;
 let token = sessionStorage.getItem('panel') || '';
 const zona = $('#zona'), dlg = $('#dlg');
 const api = cliente('panel', () => token, (m) => { token = ''; sessionStorage.removeItem('panel'); if (dlg.open) dlg.close(); $('#app').hidden = true; $('#acceso').hidden = false; $('#pin').focus(); });
@@ -17,7 +17,7 @@ const estilo = (id) => { const c = color(id); return `--c:${c};--t:${sobre(c)}`;
 
 async function cargar() {
   S = await api(`estado${semana ? `?semana=${semana}` : ''}`); semana = S.semana;
-  if (vista === 'fichaje') { mesF = mesF || S.hoy.slice(0, 7); fichas = await api(`fichajes?mes=${mesF}`); }
+  if (vista === 'horas') { mesF = mesF || S.hoy.slice(0, 7); horasMes = await api(`horas?mes=${mesF}`); }
   $('#acceso').hidden = true; $('#app').hidden = false; pintar();
 }
 async function refrescar() {
@@ -34,11 +34,11 @@ async function hacer(ruta, cuerpo, ok) {
 }
 
 // ------------------------------------------------------------------ pintar
-const VISTAS = { cuadrante: 'Cuadrante', muelles: 'Muelles', incidencias: 'Bajas y ausencias', cambios: 'Cambios', fichaje: 'Fichaje y nómina', equipo: 'Equipo', ajustes: 'Ajustes' };
+const VISTAS = { cuadrante: 'Cuadrante', muelles: 'Muelles', incidencias: 'Bajas y ausencias', cambios: 'Cambios', horas: 'Horas', equipo: 'Equipo', ajustes: 'Ajustes' };
 function pintar() {
   $('#empresa').textContent = S.empresa;
   const n = { incidencias: S.ofertas.filter((o) => ['aceptada', 'sincandidatos'].includes(o.estado)).length + S.ausencias.filter((a) => a.estado === 'pendiente').length,
-    cambios: S.cambios.filter((c) => c.estado === 'responsable').length, fichaje: S.fichajes.filter((f) => ['retraso', 'sinsalida', 'sinfichar'].includes(f.situacion)).length };
+    cambios: S.cambios.filter((c) => c.estado === 'responsable').length };
   $('#nav').innerHTML = Object.entries(VISTAS).map(([k, v]) => `<button data-a="vista" data-v="${k}" ${k === vista ? 'aria-current="page"' : ''}>${v}${n[k] ? `<b>${n[k]}</b>` : ''}</button>`).join('');
   const l = $('.linea'), sx = l ? [l.scrollLeft, l.scrollTop] : null;
   zona.innerHTML = PINTA[vista]();
@@ -114,19 +114,16 @@ const PINTA = {
     return `<h1>Cambios entre compañeros</h1>${ord.length ? `<ul class="lista">${ord.map((c) => `<li><div class="fila"><div class="crece"><b>${esc(E(c.deId).nombre)}</b> ${c.porTurnoId ? 'cambia con' : 'cede a'} <b>${esc(E(c.conId).nombre)}</b><br>${c.estado === 'aprobado' ? '' : `${T(c.turno)}${c.porTurno ? ` por ${T(c.porTurno)}` : ''}`}</div><span class="marca ${EST[c.estado][0]}">${EST[c.estado][1]}</span></div>
       ${c.estado === 'responsable' ? `<p style="margin:.6rem 0"><span class="marca ${c.problema ? 'mal' : 'ok'}">${c.problema ? 'No cumple' : 'Cumple descansos y horas'}</span> ${esc(c.problema || '')}</p><div class="fila"><button class="pri" data-a="cambio" data-id="${c.id}" data-v="aprobar" ${c.problema ? 'disabled' : ''}>Aprobar</button><button data-a="cambio" data-id="${c.id}" data-v="rechazar">Rechazar</button></div>` : ''}</li>`).join('')}</ul>` : '<p class="vacio-txt">Sin solicitudes. Cuando dos personas acuerden un cambio desde su app, llegará aquí ya validado.</p>'}`;
   },
-  fichaje() {
-    const SIT = { pendiente: ['', 'Aún no empieza'], trabajando: ['ok', 'Trabajando'], pausa: ['ojo', 'En pausa'], terminado: ['', 'Terminado'], retraso: ['mal', 'No ha fichado'], sinfichar: ['mal', 'Sin fichar'], sinsalida: ['mal', 'Falta la salida'] };
+  horas() {
     const h = (m) => (m / 60).toLocaleString('es-ES', { maximumFractionDigits: 2 });
-    return `<div class="fila"><h1 class="crece">Hoy: planificado y real</h1><button data-a="corregir">Añadir jornada olvidada</button></div>
-      ${S.fichajes.length ? `<div class="tabla"><table><tr><th>Persona</th><th>Puesto</th><th>Previsto</th><th>Fichado</th><th>Situación</th><th></th></tr>${S.fichajes.map((f) => `<tr><td>${esc(E(f.empleadoId).nombre)}</td><td>${esc(P(f.puestoId))}</td><td>${hora(f.plan[0])}–${hora(f.plan[1])}</td><td>${f.entrada ? `${hora(f.entrada)}–${f.salida ? hora(f.salida) : ''}` : ''}</td><td><span class="marca ${SIT[f.situacion][0]}">${SIT[f.situacion][1]}</span>${f.retraso ? ` <span class="fino">entró ${f.retraso} min tarde</span>` : ''}</td><td class="n">${f.situacion === 'retraso' ? `<button class="mini" data-a="falta" data-e="${f.empleadoId}" data-t="${f.turnoId}">Marcar falta y cubrir</button>` : ''}${f.situacion === 'sinsalida' ? `<button class="mini" data-a="corregir" data-id="${f.sesionId}">Corregir</button>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="vacio-txt">Hoy no hay turnos publicados.</p>'}
-      <div class="fila" style="margin-top:2rem"><h2 class="crece">Horas del mes para nómina</h2><input id="mes" type="month" value="${mesF}" aria-label="Mes" style="width:11rem"><button class="pri" data-a="csv" data-v="nomina">Descargar horas (CSV)</button><button data-a="csv" data-v="registro">Descargar registro de jornada</button></div>
-      <div class="tabla"><table><tr><th>Persona</th><th class="n">Previstas</th><th class="n">Trabajadas</th><th class="n">Diferencia</th><th class="n">Extra</th><th class="n">Complem.</th><th class="n">Noche</th><th class="n">Vacaciones</th><th class="n">Baja</th><th>Por revisar</th></tr>${fichas.nomina.map((f) => `<tr><td>${esc(E(f.empleadoId).nombre)}</td><td class="n">${h(f.plan)}</td><td class="n">${h(f.real)}</td><td class="n">${h(f.real - f.plan)}</td><td class="n">${h(f.extra)}</td><td class="n">${h(f.complementarias)}</td><td class="n">${h(f.noche)}</td><td class="n">${f.vacaciones} d</td><td class="n">${f.bajas} d</td><td class="fino">${f.incidencias.length ? `<span title="${esc(f.incidencias.join('\n'))}">${esc(f.incidencias[0])}${f.incidencias.length > 1 ? ` y ${f.incidencias.length - 1} más` : ''}</span>` : ''}</td></tr>`).join('')}</table></div>
-      <h2>Jornadas registradas</h2>${fichas.sesiones.length ? `<div class="tabla"><table><tr><th>Día</th><th>Persona</th><th>Entrada</th><th>Salida</th><th class="n">Pausas</th><th class="n">Horas</th><th></th></tr>${fichas.sesiones.slice(0, 200).map((s) => `<tr><td>${corta(fechaTs(s.entrada))}</td><td>${esc(E(s.empleadoId).nombre)}${s.correcciones.length ? `<br><span class="fino gris">Corregido: ${esc(s.correcciones[s.correcciones.length - 1].motivo)}</span>` : ''}</td><td>${hora(s.entrada)}</td><td>${s.salida ? hora(s.salida) : '<span class="marca ojo">Abierta</span>'}</td><td class="n">${s.pausas} min</td><td class="n">${s.min == null ? '' : hh(s.min)}</td><td class="n"><button class="mini" data-a="corregir" data-id="${s.id}">Corregir</button></td></tr>`).join('')}</table></div>` : '<p class="vacio-txt">Nadie ha fichado este mes.</p>'}`;
+    return `<div class="fila"><h1 class="crece">Horas del mes</h1><input id="mes" type="month" value="${mesF}" aria-label="Mes" style="width:11rem"><button class="pri" data-a="csv">Descargar horas (CSV)</button></div>
+      <p class="gris">Horas planificadas en las semanas publicadas. No son horas fichadas: para la nómina, contrástalas con el registro de jornada de la empresa.</p>
+      <div class="tabla"><table><tr><th>Persona</th><th class="n">Turnos</th><th class="n">Horas</th><th class="n">Ordinarias</th><th class="n">Extra</th><th class="n">Complem.</th><th class="n">En festivo</th><th class="n">Noche</th><th class="n">Vacaciones</th><th class="n">Baja</th><th class="n">Permiso</th><th class="n">Falta</th><th>Por revisar</th></tr>${horasMes.map((f) => `<tr><td>${esc(E(f.empleadoId).nombre)}</td><td class="n">${f.turnos}</td><td class="n">${h(f.horas)}</td><td class="n">${h(f.ordinarias)}</td><td class="n">${h(f.extra)}</td><td class="n">${h(f.complementarias)}</td><td class="n">${h(f.festivo)}</td><td class="n">${h(f.noche)}</td><td class="n">${f.vacaciones} d</td><td class="n">${f.bajas} d</td><td class="n">${f.permisos} d</td><td class="n">${f.faltas} d</td><td class="fino">${f.revisar.length ? `<span title="${esc(f.revisar.join('\n'))}">${esc(f.revisar[0])}${f.revisar.length > 1 ? ` y ${f.revisar.length - 1} más` : ''}</span>` : ''}</td></tr>`).join('')}</table></div>`;
   },
   equipo() {
     const l = activos();
     return `<div class="fila"><h1 class="crece">Equipo</h1><button class="pri" data-a="persona">Añadir persona</button></div>
-      <p class="gris">Cada persona entra en <b>${esc(location.origin)}</b> con su código. No lo compartas: sirve para fichar en su nombre.</p>
+      <p class="gris">Cada persona entra en <b>${esc(location.origin)}</b> con su código. No lo compartas: sirve para ver su horario y pedir cambios en su nombre.</p>
       ${l.length ? `<div class="tabla"><table><tr><th>Nombre</th><th>Puesto habitual</th><th>Habilidades</th><th class="n">Contrato</th><th>Código</th><th>Recibe avisos por</th><th></th></tr>${l.map((e) => `<tr><td><b>${esc(e.nombre)}</b>${e.menor ? ' <span class="marca ojo">Menor de 18</span>' : ''}</td><td>${e.puestoHabitual ? esc(P(e.puestoHabitual)) : ''}${tipo(e.tipoHabitual) ? `<br><span class="fino gris">${esc(tipo(e.tipoHabitual).nombre)}</span>` : ''}</td><td>${esc(e.habilidades.join(', '))}</td><td class="n">${e.horasSemana} h</td><td><button class="mini" data-a="copiar" data-v="${e.codigo}" title="Copiar el mensaje de acceso">${e.codigo}</button></td><td class="fino">${[e.pushActivo && 'móvil', e.canales.email && 'email', e.canales.whatsapp && 'WhatsApp'].filter(Boolean).join(', ') || '<span class="gris">Solo dentro de la app</span>'}</td><td class="n"><button class="mini" data-a="persona" data-id="${e.id}">Editar</button></td></tr>`).join('')}</table></div>` : '<p class="vacio-txt">Añade a la primera persona. Define antes las habilidades en Ajustes.</p>'}
       ${S.envios.length ? `<h2>Últimos avisos enviados</h2><div class="tabla"><table class="fino"><tr><th>Hora</th><th>Persona</th><th>Aviso</th><th>Móvil</th><th>Email</th><th>WhatsApp</th></tr>${S.envios.slice(0, 15).map((a) => `<tr><td>${corta(fechaTs(a.ts))} ${hora(a.ts)}</td><td>${esc(E(a.empleadoId).nombre)}</td><td>${esc(a.titulo)}</td>${['push', 'email', 'whatsapp'].map((k) => `<td>${esc(a.canales[k] || 'enviando')}</td>`).join('')}</tr>`).join('')}</table></div>` : ''}`;
   },
@@ -140,7 +137,7 @@ const PINTA = {
       <h2>Puestos</h2><p class="gris fino">Marca las habilidades que exige cada puesto. Si añades habilidades, guarda para verlas aquí. Los puestos de refuerzo se cubren después de los demás.</p><div class="tabla"><table id="tPuestos"><tr><th>Puesto</th><th>Muelles</th><th>Refuerzo</th><th>Exige</th><th></th></tr>${S.puestos.map(filaPuesto).join('')}</table></div><button type="button" data-a="mas-puesto">Añadir puesto</button>
       <h2>Personas necesarias</h2>${S.puestos.length && S.tipos.length ? `<div class="tabla"><table class="matriz" id="tCob"><tr><th>Puesto y turno</th>${DIAS.map((d) => `<th>${mayus(d)}</th>`).join('')}</tr>${S.puestos.flatMap((p) => S.tipos.map((t) => { const c = S.cobertura.find((x) => x.puestoId === p.id && x.tipoId === t.id); return `<tr data-p="${esc(p.id)}" data-t="${esc(t.id)}"><td><span class="punto" style="--c:${t.color}"></span> ${esc(p.nombre)}, ${esc(t.nombre.toLowerCase())}</td>${DIAS.map((d, i) => `<td><input type="number" min="0" max="50" value="${c ? c.minimo[i] : 0}" aria-label="${esc(p.nombre)}, ${esc(t.nombre)}, ${DIAS_L[i]}"></td>`).join('')}</tr>`; })).join('')}</table></div>` : '<p class="vacio-txt">Guarda al menos un turno y un puesto para indicar la cobertura.</p>'}
       <h2>Convenio y descansos</h2><p class="gris fino">Los valores iniciales son los mínimos del Estatuto de los Trabajadores. Ajusta los que mejore tu convenio; no se admiten valores menos protectores en descansos, extras y vacaciones.</p>
-      <div class="campos">${num('jornadaCompleta', 'Jornada completa (h/semana)', 1, 40, .25)}${num('maxSemana', 'Máximo semanal con extras (h)', 1, 60)}${num('maxDia', 'Máximo diario (h)', 1, 12, .25)}${num('descansoJornadas', 'Descanso entre jornadas (h)', 12, 24)}${num('descansoSemanal', 'Descanso semanal seguido (h)', 36, 96)}${num('horasAnuales', 'Horas anuales del convenio', 1, 1826)}${num('maxExtraAnual', 'Horas extra al año', 0, 80)}${num('semanasNoche', 'Semanas seguidas de noche', 1, 2)}${num('pausaMin', 'Pausa mínima (min)', 15, 120)}${num('recargoExtra', 'Coste de la hora extra (×)', 1, 5, .05)}${num('vacaciones', 'Vacaciones (días naturales)', 30, 60)}${num('margenFichaje', 'Cortesía al fichar (min)', 0, 60)}${num('candidatosOferta', 'Personas por oferta', 1, 20)}</div>
+      <div class="campos">${num('jornadaCompleta', 'Jornada completa (h/semana)', 1, 40, .25)}${num('maxSemana', 'Máximo semanal con extras (h)', 1, 60)}${num('maxDia', 'Máximo diario (h)', 1, 12, .25)}${num('descansoJornadas', 'Descanso entre jornadas (h)', 12, 24)}${num('descansoSemanal', 'Descanso semanal seguido (h)', 36, 96)}${num('horasAnuales', 'Horas anuales del convenio', 1, 1826)}${num('maxExtraAnual', 'Horas extra al año', 0, 80)}${num('semanasNoche', 'Semanas seguidas de noche', 1, 2)}${num('pausaMin', 'Pausa mínima (min)', 15, 120)}${num('recargoExtra', 'Coste de la hora extra (×)', 1, 5, .05)}${num('vacaciones', 'Vacaciones (días naturales)', 30, 60)}${num('candidatosOferta', 'Personas por oferta', 1, 20)}</div>
       <label class="casilla"><input type="checkbox" name="r_pausaPagada" ${r.pausaPagada ? 'checked' : ''}> La pausa cuenta como tiempo de trabajo</label>
       <h2>Canales de aviso del servidor</h2><p>Móvil: listo. Email: ${S.canales.email ? 'listo' : 'sin configurar'}. WhatsApp: ${S.canales.whatsapp ? 'listo' : 'sin configurar'}.</p></form>`;
   },
@@ -194,17 +191,11 @@ function dlgAusencia() {
   abrir(`<form id="fAus" class="pila"><h2>Registrar ausencia</h2><label>Persona<select name="empleadoId" required>${activos().map((e) => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select></label><label>Tipo<select name="tipo"><option value="baja">Baja</option><option value="falta">Falta</option><option value="permiso">Permiso</option><option value="vacaciones">Vacaciones</option><option value="libre">Sin concretar</option></select></label>
     <div class="campos"><label>Desde<input type="date" name="desde" value="${S.hoy}" required></label><label>Hasta<input type="date" name="hasta" value="${S.hoy}" required></label></div><p class="fino gris">Sus turnos quedan libres. Los ya publicados se ofrecen al momento a quien mejor encaja. No anotes diagnósticos ni datos de salud.</p><div class="fila"><button class="pri">Registrar y buscar sustituto</button>${cerrar}</div></form>`);
 }
-const local = (ts) => (ts ? `${fechaTs(ts)}T${hora(ts)}` : '');
-function dlgCorregir(id) {
-  const s = id && fichas.sesiones.find((x) => x.id === id);
-  abrir(`<form id="fCorr" class="pila" data-id="${id || ''}"><h2>${id ? 'Corregir jornada' : 'Añadir jornada olvidada'}</h2>${id ? '' : `<label>Persona<select name="empleadoId">${activos().map((e) => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select></label>`}
-    <div class="campos"><label>Entrada<input type="datetime-local" name="entrada" value="${s ? local(s.entrada) : ''}" required></label><label>Salida<input type="datetime-local" name="salida" value="${s ? local(s.salida) : ''}" required></label></div><label>Motivo<input name="motivo" required minlength="3" maxlength="200" placeholder="Olvidó fichar la salida"></label><p class="fino gris">El fichaje original se conserva y la persona recibe un aviso con la corrección.</p><div class="fila"><button class="pri">Guardar corrección</button>${cerrar}</div></form>`);
-}
 
 // ------------------------------------------------------------------ eventos
 const A = {
   salir() { token = ''; sessionStorage.removeItem('panel'); location.reload(); },
-  async vista(d) { if (dlg.open) dlg.close(); vista = d.v; if (vista === 'fichaje' || pendiente) { pendiente = false; await cargar(); } else pintar(); scrollTo(0, 0); },
+  async vista(d) { if (dlg.open) dlg.close(); vista = d.v; if (vista === 'horas' || pendiente) { pendiente = false; await cargar(); } else pintar(); scrollTo(0, 0); },
   semana(d) { semana = mas(semana, Number(d.n)); return cargar(); },
   generar: (d) => hacer('generar', { semana, otra: !!d.otra }, () => { const h = S.conflictos.filter((c) => c.nivel === 'hueco').length; return h ? `Cuadrante propuesto. Quedan ${h} turnos sin nadie disponible` : 'Cuadrante propuesto. Todos los turnos cubiertos'; }),
   vaciar: () => hacer('vaciar', { semana }, 'Borrador vaciado'),
@@ -219,16 +210,14 @@ const A = {
   ausencia: dlgAusencia, aus: (d) => hacer(`ausencias/${d.id}`, { accion: d.v }, { aprobar: 'Ausencia aprobada', rechazar: 'Solicitud rechazada', anular: 'Ausencia anulada' }[d.v]),
   oferta: (d) => hacer(`ofertas/${d.id}`, { accion: d.v }, { aprobar: 'Turno cubierto y confirmado', rechazar: 'Buscando a otra persona', cancelar: 'Oferta cancelada' }[d.v]),
   cambio: (d) => hacer(`cambios/${d.id}`, { accion: d.v }, d.v === 'aprobar' ? 'Cambio aprobado' : 'Cambio rechazado'),
-  falta(d) { const t = S.fichajes.find((f) => f.turnoId === d.t), f = fechaTs(t.plan[0]); return hacer('ausencias', { empleadoId: d.e, tipo: 'falta', desde: f, hasta: f }, 'Falta registrada. Buscando sustituto'); },
-  corregir: (d) => (fichas && (!d.id || fichas.sesiones.some((s) => s.id === d.id)) ? dlgCorregir(d.id) : decir('Elige el mes de esa jornada para corregirla', true)),
-  async csv(d) {
-    const r = await fetch(`/api/panel/${d.v}.csv?mes=${mesF}`, { headers: { Authorization: `Bearer ${token}` } }); if (!r.ok) return decir('No se ha podido descargar', true);
-    const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = `${d.v}-${mesF}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  async csv() {
+    const r = await fetch(`/api/panel/horas.csv?mes=${mesF}`, { headers: { Authorization: `Bearer ${token}` } }); if (!r.ok) return decir('No se ha podido descargar', true);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = `horas-${mesF}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   },
   persona: (d) => dlgPersona(d.id && E(d.id)),
   async copiar(d) { try { await navigator.clipboard.writeText(`Tu app de turnos: ${location.origin}\nTu código personal: ${d.v}`); decir('Mensaje de acceso copiado'); } catch { decir(`Código: ${d.v}`); } },
   'nuevo-codigo': (d) => hacer(`empleados/${d.id}`, { accion: 'codigo' }, 'Código cambiado. El anterior ya no sirve'),
-  desactivar(d) { const e = E(d.id); abrir(`<div class="pila"><h2>¿Quitar a ${esc(e.nombre)} del equipo?</h2><p>Sus turnos futuros quedan libres y se borran su email y su teléfono. Su registro de jornada se conserva 4 años, como exige la ley.</p><div class="fila"><button class="pri" data-a="desactivar-si" data-id="${e.id}">Quitar del equipo</button>${cerrar}</div></div>`); },
+  desactivar(d) { const e = E(d.id); abrir(`<div class="pila"><h2>¿Quitar a ${esc(e.nombre)} del equipo?</h2><p>Sus turnos futuros quedan libres y se borran su email y su teléfono. Sus turnos pasados se conservan para el resumen de horas.</p><div class="fila"><button class="pri" data-a="desactivar-si" data-id="${e.id}">Quitar del equipo</button>${cerrar}</div></div>`); },
   'desactivar-si': (d) => hacer(`empleados/${d.id}`, { accion: 'desactivar' }, 'Ya no está en el equipo'),
   cerrar: () => dlg.close(),
   'mas-tipo': () => { $('#tTipos tbody').insertAdjacentHTML('beforeend', filaTipo({})); tocar(); }, 'mas-puesto': () => { const t = $('#tPuestos'); (t.tBodies[0] || t).insertAdjacentHTML('beforeend', filaPuesto({})); tocar(); },
@@ -258,7 +247,7 @@ document.addEventListener('submit', async (ev) => {
     try { const r = await fetch('/api/panel/entrar', { method: 'POST', body: JSON.stringify({ pin: $('#pin').value }) }), j = await r.json(); if (!r.ok) throw new Error(j.error); token = j.token; sessionStorage.setItem('panel', token); $('#pin').value = ''; await cargar(); } catch (e) { decir(e.message, true); }
   } else if (f.id === 'fTurno') hacer('turnos', { ...d, id: f.dataset.id || undefined }, 'Turno guardado');
   else if (f.id === 'fAus') hacer('ausencias', d, (r) => (r.liberados ? `Ausencia registrada. ${r.liberados} ${r.liberados === 1 ? 'turno liberado' : 'turnos liberados'}` : 'Ausencia registrada. No tenía turnos esos días'));
-  else if (f.id === 'fCorr') hacer('fichajes', { id: f.dataset.id || undefined, empleadoId: d.empleadoId, entrada: +new Date(d.entrada), salida: +new Date(d.salida), motivo: d.motivo }, 'Corrección guardada');
+
   else if (f.id === 'fPersona') {
     const nd = {}; for (const v of new FormData(f).getAll('nd')) { const i = v.indexOf('|'); (nd[v.slice(0, i)] = nd[v.slice(0, i)] || []).push(v.slice(i + 1)); }
     hacer(f.dataset.id ? `empleados/${f.dataset.id}` : 'empleados', { ...d, habilidades: new FormData(f).getAll('hab'), menor: !!d.menor, nocheVoluntaria: !!d.nocheVoluntaria, noDisponible: nd }, 'Guardado');

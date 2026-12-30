@@ -29,7 +29,6 @@ const REGLAS = {
   pausaPagada: true,        // si la pausa cuenta como trabajo efectivo (lo fija el convenio)
   recargoExtra: 1.25,       // multiplicador de coste de la hora extra (nunca < 1, art. 35.1 ET)
   vacaciones: 30,           // días naturales al año (art. 38 ET)
-  margenFichaje: 10,        // minutos de cortesía antes de marcar retraso
   candidatosOferta: 5,      // personas que reciben cada oferta a la vez
 };
 

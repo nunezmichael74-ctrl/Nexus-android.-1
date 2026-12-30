@@ -1,7 +1,7 @@
 {
   "name": "nexus-turnos",
   "version": "1.0.0",
-  "description": "Planificación de turnos: cuadrante automático, bajas, cambios, fichaje y horas para nómina",
+  "description": "Planificación de turnos: cuadrante automático, bajas, cambios, avisos y horas del mes",
   "main": "server.js",
   "private": true,
   "engines": {
