@@ -5,6 +5,10 @@
 # Dominio propio (opcional): TURNOS_DOMAIN=turnos.empresa.es
 set -euo pipefail
 
+# Todo va dentro de una función: con "curl | bash" se lee entero antes de empezar y ningún paso
+# puede consumir el resto del instalador por la entrada estándar.
+instalar() {
+
 REPO="${TURNOS_REPO:-https://github.com/nunezmichael74-ctrl/Nexus-android.-1.git}"
 RAMA="${TURNOS_RAMA:-ccr-34060edd-gpc3j4}"
 DIR="${TURNOS_DIR:-/opt/nexus-turnos}"
@@ -99,3 +103,6 @@ cat <<FIN
   App de muelles: comprobada, sigue en $MUELLES_URL
 ============================================================
 FIN
+}
+
+instalar </dev/null
