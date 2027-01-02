@@ -334,7 +334,7 @@ document.addEventListener('submit', async (ev) => {
     if ($('#tCob')) c.cobertura = $$('#tCob tr[data-p]').map((tr) => ({ puestoId: tr.dataset.p, tipoId: tr.dataset.t, minimo: $$('input', tr).map((i) => Number(i.value)) }));
     // Quitar un puesto, un turno o una cifra por descuido deja muelles sin planificar: se confirma antes
     const plazas = (cob, ps, ts) => cob.filter((x) => ps.some((y) => y.id === x.puestoId) && ts.some((y) => y.id === x.tipoId)).reduce((n, x) => n + x.minimo.reduce((m, y) => m + y, 0), 0);
-    const antes = plazas(S.cobertura, S.puestos, S.tipos), ahora = plazas(c.cobertura || S.cobertura, c.puestos, c.tipos), fuera = S.puestos.filter((x) => !c.puestos.some((y) => y.id === x.id)).map((x) => x.nombre);
+    const antes = plazas(S.cobertura, S.puestos, S.tipos), ahora = plazas(c.cobertura || S.cobertura, c.puestos, c.tipos), fuera = [...S.puestos.filter((x) => !c.puestos.some((y) => y.id === x.id)), ...S.tipos.filter((x) => !c.tipos.some((y) => y.id === x.id))].map((x) => x.nombre);
     if ((ahora < antes || fuera.length) && !confirm(`${fuera.length ? `Vas a quitar: ${fuera.join(', ')}.\n` : ''}Los turnos de una semana normal pasan de ${antes} a ${ahora}. ¿Guardar los cambios?`)) return;
     delete f.dataset.tocado; if (!await hacer('ajustes', c, 'Ajustes guardados')) tocar();
   }
