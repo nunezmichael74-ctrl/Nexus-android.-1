@@ -87,7 +87,8 @@ const A = {
 };
 document.addEventListener('click', async (ev) => { const b = ev.target.closest('[data-a]'); if (b && !b.disabled) try { await A[b.dataset.a](b.dataset); } catch (e) { decir(e.message, true); } });
 document.addEventListener('change', async (ev) => {
-  const x = ev.target; if (x.dataset.dia !== undefined) { dia = x.value; pintar(); }
+  const x = ev.target; if (x.name === 'desde' && x.value > x.form.elements.hasta.value) x.form.elements.hasta.value = x.value;
+  if (x.dataset.dia !== undefined) { dia = x.value; pintar(); }
   if (x.dataset.c) { try { if (x.dataset.c === 'push') await activarPush(x.checked); else await hacer('canales', { ...S.yo.canales, [x.dataset.c]: x.checked }, 'Preferencia guardada'); } catch (e) { decir(e.message, true); } pintar(); }
 });
 document.addEventListener('submit', async (ev) => {

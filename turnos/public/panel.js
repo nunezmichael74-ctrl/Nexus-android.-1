@@ -201,7 +201,7 @@ function dlgPersona(e) {
 }
 function dlgAusencia() {
   abrir(`<form id="fAus" class="pila"><h2>Registrar ausencia</h2><label>Persona<select name="empleadoId" required>${activos().map((e) => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select></label><label>Tipo<select name="tipo"><option value="baja">Baja</option><option value="falta">Falta</option><option value="permiso">Permiso</option><option value="vacaciones">Vacaciones</option><option value="libre">Sin concretar</option></select></label>
-    <div class="campos"><label>Desde<input type="date" name="desde" value="${S.hoy}" required></label><label>Hasta<input type="date" name="hasta" value="${S.hoy}" required></label></div><p class="fino gris">Sus turnos de esos días quedan sin asignar. No se avisa a nadie para cubrirlos. No anotes diagnósticos ni datos de salud.</p><div class="fila"><button class="pri">Guardar</button>${cerrar}</div></form>`);
+    <div class="campos"><label>Desde<input type="date" name="desde" value="${S.hoy}" required></label><label>Hasta<input type="date" name="hasta" value="${S.hoy}" required></label></div><p class="fino gris">Sus turnos de esos días quedan sin asignar. No se avisa a nadie para cubrirlos. Si ya tenía otra ausencia esos días, cuenta la nueva. No anotes diagnósticos ni datos de salud.</p><div class="fila"><button class="pri">Guardar</button>${cerrar}</div></form>`);
 }
 
 // ------------------------------------------------------------------ eventos
@@ -246,6 +246,7 @@ document.addEventListener('click', async (ev) => {
 document.addEventListener('input', (ev) => { if (ev.target.closest('#ajustes')) tocar(); });
 document.addEventListener('change', async (ev) => {
   const x = ev.target, f = x.closest('#fTurno');
+  if (x.name === 'desde' && x.form.elements.hasta && x.value > x.form.elements.hasta.value) x.form.elements.hasta.value = x.value;
   if (x.id === 'mes' && x.value) { mesF = x.value; try { await cargar(); } catch (e) { decir(e.message, true); } }
   if (x.dataset.motivo && x.value) hacer(`motivo/${x.dataset.motivo}`, { tipo: x.value }, 'Motivo guardado');
   if (x.dataset.rot) hacer('rotacion', { semana, empleadoId: x.dataset.rot, plaza: x.value }, 'Rotación actualizada');
@@ -262,7 +263,7 @@ document.addEventListener('submit', async (ev) => {
   if (f.closest('#acceso')) {
     try { const r = await fetch('/api/panel/entrar', { method: 'POST', body: JSON.stringify({ pin: $('#pin').value }) }), j = await r.json(); if (!r.ok) throw new Error(j.error); token = j.token; sessionStorage.setItem('panel', token); $('#pin').value = ''; await cargar(); } catch (e) { decir(e.message, true); }
   } else if (f.id === 'fTurno') hacer('turnos', { ...d, id: f.dataset.id || undefined }, 'Turno guardado');
-  else if (f.id === 'fAus') hacer('ausencias', d, (r) => (r.liberados ? `Ausencia registrada. ${r.liberados} ${r.liberados === 1 ? 'turno queda' : 'turnos quedan'} sin asignar` : 'Ausencia registrada. No tenía turnos esos días'));
+  else if (f.id === 'fAus') hacer('ausencias', d, (r) => (r.ajustadas.length ? `Ausencia registrada. Sustituye en esos días a: ${r.ajustadas.map((x) => `${TIPO_AUS[x.tipo].toLowerCase()} del ${corta(x.desde)} al ${corta(x.hasta)}`).join(', ')}` : r.liberados ? `Ausencia registrada. ${r.liberados} ${r.liberados === 1 ? 'turno queda' : 'turnos quedan'} sin asignar` : 'Ausencia registrada. No tenía turnos esos días'));
 
   else if (f.id === 'fPersona') {
     const nd = {}; for (const v of new FormData(f).getAll('nd')) { const i = v.indexOf('|'); (nd[v.slice(0, i)] = nd[v.slice(0, i)] || []).push(v.slice(i + 1)); }

@@ -132,7 +132,13 @@ test('vacaciones: solicitud, aprobación y el cuadrante las respeta', async () =
   await ok('yo/ausencias', { tipo: 'vacaciones', desde: l2, hasta: M.sumaDias(l2, 6) }, P.Bea.codigo);
   const a = (await est()).ausencias.find((x) => x.estado === 'pendiente');
   await ok(`panel/ausencias/${a.id}`, { accion: 'aprobar' });
-  assert.equal((await pide('panel/ausencias', { empleadoId: P.Bea.id, tipo: 'permiso', desde: l2, hasta: l2 })).s, 409);
+  // Baja de dos días en mitad de las vacaciones: se guarda, y las vacaciones conservan los demás días
+  const dd = (n) => M.sumaDias(l2, n), deBea = async () => (await est()).ausencias.filter((x) => x.empleadoId === P.Bea.id && x.estado === 'aprobada' && x.hasta >= l2).map((x) => `${x.tipo} ${M.numDia(x.desde) - M.numDia(l2)}-${M.numDia(x.hasta) - M.numDia(l2)}`).sort();
+  const r = await ok('panel/ausencias', { empleadoId: P.Bea.id, tipo: 'baja', desde: dd(2), hasta: dd(3) });
+  assert.equal(r.ajustadas.length, 1); assert.deepEqual(await deBea(), ['baja 2-3', 'vacaciones 0-1', 'vacaciones 4-6']);
+  assert.equal((await pide('yo/ausencias', { tipo: 'permiso', desde: dd(5), hasta: dd(5) }, P.Bea.codigo)).s, 409); // el empleado no pide días que ya tiene
+  await ok('yo/ausencias', { tipo: 'baja', desde: dd(3), hasta: dd(4) }, P.Bea.codigo); // pero una baja siempre se comunica
+  assert.deepEqual(await deBea(), ['baja 2-2', 'baja 3-4', 'vacaciones 0-1', 'vacaciones 5-6']);
   await ok('panel/generar', { semana: l2 });
   const s = await est(l2); assert.equal(s.resumen.faltan, 0); assert.ok(!s.turnos.filter((t) => t.fecha >= l2).some((t) => t.empleadoId === P.Bea.id));
 });

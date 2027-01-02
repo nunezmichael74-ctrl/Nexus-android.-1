@@ -209,13 +209,24 @@ function datosEmpleado(b, previo = {}) {
   for (let d = 0; d < 7; d++) { const v = b.noDisponible && b.noDisponible[d]; if (Array.isArray(v)) { const ok = v.filter((x) => estado.tipos.some((t) => t.id === x)); if (ok.length) e.noDisponible[d] = ok; } }
   return e;
 }
-function nuevaAusencia(empId, b, est) {
+/** Los días de la ausencia nueva dejan de contar en la anterior, que conserva los de antes y los de después. */
+function recortar(x, a) {
+  const antes = x.desde < a.desde, despues = x.hasta > a.hasta;
+  if (antes && despues) estado.ausencias.push({ ...x, id: nuevoId(), desde: M.sumaDias(a.hasta, 1) });
+  if (antes) x.hasta = M.sumaDias(a.desde, -1);
+  else if (despues) x.desde = M.sumaDias(a.hasta, 1);
+  else x.estado = 'anulada';
+}
+/** Con `prevalece`, si coincide en algún día con otra ausencia de la misma persona manda la nueva (p. ej. una baja en vacaciones). */
+function nuevaAusencia(empId, b, est, prevalece = false) {
   exigir(emp(empId), 'No existe esa persona', 404);
   exigir(['vacaciones', 'baja', 'permiso', 'falta', 'libre'].includes(b.tipo), 'Tipo de ausencia no válido');
   const a = { id: nuevoId(), empleadoId: empId, tipo: b.tipo, desde: fecha(b.desde), hasta: fecha(b.hasta), nota: texto(b.nota, 200), estado: est, creada: ahora() };
   exigir(a.desde <= a.hasta, 'La fecha final es anterior a la inicial');
   exigir(M.numDia(a.hasta) - M.numDia(a.desde) <= 550, 'El periodo es demasiado largo');
-  exigir(!estado.ausencias.some((x) => x.empleadoId === empId && ['pendiente', 'aprobada'].includes(x.estado) && x.desde <= a.hasta && a.desde <= x.hasta), 'Ya hay una ausencia en esas fechas', 409);
+  const pisa = estado.ausencias.filter((x) => x.empleadoId === empId && ['pendiente', 'aprobada'].includes(x.estado) && x.desde <= a.hasta && a.desde <= x.hasta);
+  exigir(prevalece || !pisa.length, 'Ya hay una ausencia en esas fechas', 409);
+  for (const x of pisa) recortar(x, a);
   estado.ausencias.push(a);
   return a;
 }
@@ -479,7 +490,11 @@ const panel = {
       for (const x of [c.deId, c.conId]) avisar(x, 'Cambio no aprobado', `Se mantiene ${describe(t)} como estaba.${c.motivo ? ` Motivo: ${c.motivo}` : ''}`);
     }
   },
-  'POST ausencias': (_, b) => ({ liberados: aplicarAusencia(nuevaAusencia(b.empleadoId, b, 'aprobada')) }),
+  'POST ausencias': (_, b) => {
+    const previas = estado.ausencias.filter((x) => x.empleadoId === b.empleadoId && ['pendiente', 'aprobada'].includes(x.estado)).map((x) => ({ ...x }));
+    const a = nuevaAusencia(b.empleadoId, b, 'aprobada', true);
+    return { liberados: aplicarAusencia(a), ajustadas: previas.filter((x) => x.desde <= a.hasta && a.desde <= x.hasta).map(({ tipo, desde: d, hasta: h }) => ({ tipo, desde: d, hasta: h })) };
+  },
   // Concretar el motivo de una ausencia sin rehacerla: no cambia las fechas ni los turnos
   'POST motivo/:id': (_, b, id) => { const a = buscar(estado.ausencias, id, 'la ausencia'); exigir(a.tipo === 'libre' && a.estado === 'aprobada', 'Esa ausencia ya tiene motivo', 409); exigir(['vacaciones', 'baja', 'permiso', 'falta'].includes(b.tipo), 'Tipo de ausencia no válido'); a.tipo = b.tipo; },
   'POST ausencias/:id': (_, b, id) => {
@@ -591,7 +606,7 @@ const yo = {
     exigir(['vacaciones', 'permiso', 'baja'].includes(b.tipo), 'Tipo no válido');
     if (b.tipo !== 'baja') exigir(fecha(b.desde) >= hoy(), 'La fecha ya ha pasado');
     // Una baja se comunica, no se pide: libera los turnos al momento. Vacaciones y permisos esperan aprobación.
-    const a = nuevaAusencia(e.id, { ...b, nota: b.tipo === 'baja' ? '' : b.nota }, b.tipo === 'baja' ? 'aprobada' : 'pendiente');
+    const a = nuevaAusencia(e.id, { ...b, nota: b.tipo === 'baja' ? '' : b.nota }, b.tipo === 'baja' ? 'aprobada' : 'pendiente', b.tipo === 'baja');
     if (b.tipo === 'baja') { a.nueva = true; aplicarAusencia(a); } // el responsable la ve marcada hasta que pulse «Visto»
   },
   'POST ausencias/:id': (e, b, id) => { const a = buscar(estado.ausencias.filter((x) => x.empleadoId === e.id), id, 'la solicitud'); exigir(a.estado === 'pendiente', 'Ya está resuelta: habla con tu responsable', 409); a.estado = 'anulada'; },
