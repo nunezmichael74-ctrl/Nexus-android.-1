@@ -133,13 +133,13 @@ function cerrarOferta(turnoId, est = 'cancelada') {
 }
 const anularCambios = (turnoId) => { for (const c of estado.cambios) if (['companero', 'responsable'].includes(c.estado) && (c.turnoId === turnoId || c.porTurnoId === turnoId)) c.estado = 'anulado'; };
 
-/** Al hacerse efectiva una ausencia, libera los turnos afectados y busca sustituto si ya estaban publicados. */
+/** Al hacerse efectiva una ausencia, deja sin asignar los turnos afectados. No busca sustituto: eso lo decide el responsable. */
 function aplicarAusencia(a) {
-  const libres = [];
+  let libres = 0;
   for (const t of estado.turnos) {
     if (t.empleadoId !== a.empleadoId || t.fecha < a.desde || t.fecha > a.hasta || terminado(t)) continue;
     cerrarOferta(t.id); anularCambios(t.id);
-    t.empleadoId = null; libres.push(t);
+    t.empleadoId = null; libres++;
   }
   // También deja de ser candidata a turnos de esos días
   for (const o of estado.ofertas) if (o.estado === 'abierta') {
@@ -147,9 +147,7 @@ function aplicarAusencia(a) {
     const c = o.candidatos.find((x) => x.empleadoId === a.empleadoId && x.estado === 'enviada');
     if (c && t.fecha >= a.desde && t.fecha <= a.hasta) { c.estado = 'cerrada'; if (!o.candidatos.some((x) => x.estado === 'enviada')) ampliarOferta(o); }
   }
-  const motivo = { vacaciones: 'Vacaciones', baja: 'Baja', permiso: 'Permiso', falta: 'Ausencia', libre: 'Ausencia' }[a.tipo];
-  for (const t of libres) if (publicada(t)) crearOferta(t, `${motivo} de ${nombre(a.empleadoId)}`, [a.empleadoId]);
-  return libres.length;
+  return libres;
 }
 
 // ---------------------------------------------------------------- asignación
@@ -487,6 +485,7 @@ const panel = {
   'POST ausencias/:id': (_, b, id) => {
     const a = buscar(estado.ausencias, id, 'la ausencia'), dias = `del ${a.desde.split('-').reverse().join('/')} al ${a.hasta.split('-').reverse().join('/')}`;
     if (b.accion === 'anular') { a.estado = 'anulada'; return; }
+    if (b.accion === 'vista') { delete a.nueva; return; }
     exigir(a.estado === 'pendiente', 'Esa solicitud ya está resuelta', 409);
     if (b.accion === 'aprobar') { a.estado = 'aprobada'; avisar(a.empleadoId, 'Ausencia aprobada', `Aprobada: ${a.tipo}, ${dias}.`); return { liberados: aplicarAusencia(a) }; }
     a.estado = 'rechazada'; avisar(a.empleadoId, 'Ausencia no aprobada', `No aprobada: ${a.tipo}, ${dias}.`);
@@ -593,7 +592,7 @@ const yo = {
     if (b.tipo !== 'baja') exigir(fecha(b.desde) >= hoy(), 'La fecha ya ha pasado');
     // Una baja se comunica, no se pide: libera los turnos al momento. Vacaciones y permisos esperan aprobación.
     const a = nuevaAusencia(e.id, { ...b, nota: b.tipo === 'baja' ? '' : b.nota }, b.tipo === 'baja' ? 'aprobada' : 'pendiente');
-    if (b.tipo === 'baja') aplicarAusencia(a);
+    if (b.tipo === 'baja') { a.nueva = true; aplicarAusencia(a); } // el responsable la ve marcada hasta que pulse «Visto»
   },
   'POST ausencias/:id': (e, b, id) => { const a = buscar(estado.ausencias.filter((x) => x.empleadoId === e.id), id, 'la solicitud'); exigir(a.estado === 'pendiente', 'Ya está resuelta: habla con tu responsable', 409); a.estado = 'anulada'; },
   'POST push': (e, b) => { exigir(!b.suscripcion || suscripcionValida(b.suscripcion), 'Este navegador no admite avisos'); e.push = b.suscripcion || null; if (e.push) avisar(e.id, 'Avisos activados', 'Aquí recibirás tu cuadrante, los cambios y los turnos disponibles.'); },

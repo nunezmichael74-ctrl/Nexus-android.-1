@@ -95,8 +95,12 @@ test('publicado: no admite asignaciones que incumplan', async () => {
   assert.equal((await est()).turnos.length, 5); // no queda un turno fantasma
 });
 
-test('baja: libera, ofrece, el primero que acepta se lo queda y el responsable aprueba', async () => {
+test('baja: solo se registra; si el responsable ofrece el turno, el primero que acepta se lo queda y el responsable aprueba', async () => {
   await ok('yo/ausencias', { tipo: 'baja', desde: f(0), hasta: f(0) }, P.Ana.codigo);
+  const b = await est(), libre = b.turnos.find((t) => t.fecha === f(0)), aus = b.ausencias.find((a) => a.empleadoId === P.Ana.id);
+  assert.equal(b.ofertas.length, 0); assert.equal(libre.empleadoId, null); assert.equal(aus.nueva, true);
+  await ok(`panel/ausencias/${aus.id}`, { accion: 'vista' }); assert.ok(!(await est()).ausencias.some((a) => a.nueva));
+  await ok('panel/ofertas', { turnoId: libre.id });
   let o = (await est()).ofertas[0]; assert.equal(o.estado, 'abierta');
   assert.deepEqual(o.candidatos.map((c) => c.empleadoId), [P.Ciro.id, P.Bea.id]); // Ciro no tiene horas: va primero
   await ok(`yo/ofertas/${o.id}`, { respuesta: 'aceptar' }, P.Bea.codigo);

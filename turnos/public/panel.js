@@ -37,7 +37,7 @@ async function hacer(ruta, cuerpo, ok) {
 const VISTAS = { cuadrante: 'Cuadrante', muelles: 'Muelles', incidencias: 'Bajas y ausencias', cambios: 'Cambios', horas: 'Horas', equipo: 'Equipo', ajustes: 'Ajustes' };
 function pintar() {
   $('#empresa').textContent = S.empresa;
-  const n = { incidencias: S.ofertas.filter((o) => ['aceptada', 'sincandidatos'].includes(o.estado)).length + S.ausencias.filter((a) => a.estado === 'pendiente').length,
+  const n = { incidencias: S.ofertas.filter((o) => ['aceptada', 'sincandidatos'].includes(o.estado)).length + S.ausencias.filter((a) => a.estado === 'pendiente' || (a.nueva && a.estado === 'aprobada' && a.hasta >= S.hoy)).length,
     cambios: S.cambios.filter((c) => c.estado === 'responsable').length };
   $('#nav').innerHTML = Object.entries(VISTAS).map(([k, v]) => `<button data-a="vista" data-v="${k}" ${k === vista ? 'aria-current="page"' : ''}>${v}${n[k] ? `<b>${n[k]}</b>` : ''}</button>`).join('');
   const l = $('.linea'), sx = l ? [l.scrollLeft, l.scrollTop] : null;
@@ -98,17 +98,17 @@ const PINTA = {
       ${S.conflictos.length ? `<ul class="lista">${[...malos, ...huecos, ...avisos].slice(0, 40).map(conflicto).join('')}</ul>${S.conflictos.length > 40 ? `<p class="gris fino">Y ${S.conflictos.length - 40} más.</p>` : ''}` : S.turnos.length ? '<p class="vacio-txt">Sin conflictos: descansos, horas y cobertura correctos.</p>' : '<p class="vacio-txt">Todavía no hay turnos esta semana.</p>'}</aside></div>`;
   },
   incidencias() {
-    const pend = S.ausencias.filter((a) => a.estado === 'pendiente'), vig = S.ausencias.filter((a) => a.estado === 'aprobada' && (a.hasta >= S.hoy || a.tipo === 'libre')).sort((a, b) => (a.desde < b.desde ? -1 : 1));
+    const pend = S.ausencias.filter((a) => a.estado === 'pendiente'), vig = S.ausencias.filter((a) => a.estado === 'aprobada' && (a.hasta >= S.hoy || a.tipo === 'libre')).sort((a, b) => !!b.nueva - !!a.nueva || (a.desde < b.desde ? -1 : 1));
     const EST = { abierta: ['ojo', 'Esperando respuesta'], aceptada: ['ok', 'Aceptado'], sincandidatos: ['mal', 'Sin candidatos'], aprobada: ['ok', 'Cubierto'], cancelada: ['', 'Cancelada'], caducada: ['', 'Caducada'] };
     const CAND = { enviada: 'Sin responder', aceptada: 'Acepta', rechazada: 'No puede', cerrada: 'Cerrada' };
     return `<div class="fila"><h1 class="crece">Bajas y ausencias</h1><button class="pri" data-a="ausencia">Registrar ausencia</button></div>
       ${pend.length ? `<h2>Solicitudes por aprobar</h2><ul class="lista">${pend.map((a) => `<li class="fila"><div class="crece"><b>${esc(E(a.empleadoId).nombre)}</b><br>${TIPO_AUS[a.tipo]} del ${corta(a.desde)} al ${corta(a.hasta)}${a.nota ? `. ${esc(a.nota)}` : ''}${a.tipo === 'vacaciones' ? `<br><span class="gris fino">Lleva ${E(a.empleadoId).vacaciones} de ${S.reglas.vacaciones} días aprobados este año</span>` : ''}</div><button data-a="aus" data-id="${a.id}" data-v="rechazar">Rechazar</button><button class="pri" data-a="aus" data-id="${a.id}" data-v="aprobar">Aprobar</button></li>`).join('')}</ul>` : ''}
-      <h2>Turnos por cubrir</h2>${S.ofertas.length ? `<ul class="lista">${S.ofertas.map((o) => `<li><div class="fila"><div class="crece"><b>${T(o.turno)}</b><br><span class="gris fino">${esc(o.motivo)}</span></div><span class="marca ${EST[o.estado][0]}">${EST[o.estado][1]}</span></div>
+      <h2>Ausencias en curso, próximas y sin concretar</h2>${vig.length ? `<div class="tabla"><table><tr><th>Persona</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th></th></tr>${vig.map((a) => `<tr><td>${esc(E(a.empleadoId).nombre)}${a.nueva ? ' <span class="marca ojo">Nueva</span>' : ''}</td><td>${a.tipo === 'libre' ? `<select data-motivo="${a.id}" aria-label="Motivo de la ausencia de ${esc(E(a.empleadoId).nombre)}"><option value="">Sin concretar</option>${['vacaciones', 'baja', 'permiso', 'falta'].map((k) => `<option value="${k}">${TIPO_AUS[k]}</option>`).join('')}</select>` : TIPO_AUS[a.tipo]}</td><td>${corta(a.desde)}</td><td>${corta(a.hasta)}</td><td class="n">${a.nueva ? `<button class="mini" data-a="aus" data-id="${a.id}" data-v="vista">Visto</button> ` : ''}<button class="mini" data-a="aus" data-id="${a.id}" data-v="anular">Anular</button></td></tr>`).join('')}</table></div>` : '<p class="vacio-txt">Nadie ausente.</p>'}
+      ${S.ofertas.length ? `<h2>Turnos ofrecidos al equipo</h2><ul class="lista">${S.ofertas.map((o) => `<li><div class="fila"><div class="crece"><b>${T(o.turno)}</b><br><span class="gris fino">${esc(o.motivo)}</span></div><span class="marca ${EST[o.estado][0]}">${EST[o.estado][1]}</span></div>
         ${o.estado === 'aceptada' ? `<p style="margin-top:.6rem"><b>${esc(E(o.aceptadaPor).nombre)}</b> lo cubre si lo apruebas.</p>` : ''}
         ${o.detalle && o.estado === 'sincandidatos' ? `<p class="fino gris" style="margin-top:.4rem">${esc(o.detalle)}</p>` : ''}
         ${['abierta', 'aceptada', 'sincandidatos'].includes(o.estado) ? `${o.candidatos.length ? `<table class="fino" style="margin-top:.4rem"><tr><th>Orden de encaje</th><th>Motivo</th><th>Respuesta</th></tr>${o.candidatos.map((c) => `<tr><td>${esc(E(c.empleadoId).nombre)}</td><td>${esc(c.motivos.join('. '))}</td><td>${CAND[c.estado]}</td></tr>`).join('')}</table>` : ''}
-        <div class="fila" style="margin-top:.6rem">${o.estado === 'aceptada' ? `<button class="pri" data-a="oferta" data-id="${o.id}" data-v="aprobar">Aprobar</button><button data-a="oferta" data-id="${o.id}" data-v="rechazar">Buscar a otra persona</button>` : `<button data-a="turno" data-id="${o.turnoId}">Asignar a mano</button>`}<button class="enlace" data-a="oferta" data-id="${o.id}" data-v="cancelar">Cancelar oferta</button></div>` : ''}</li>`).join('')}</ul>` : '<p class="vacio-txt">Ningún turno pendiente. Al registrar una baja, sus turnos publicados aparecen aquí y se ofrecen a quien mejor encaja.</p>'}
-      <h2>Ausencias en curso, próximas y sin concretar</h2>${vig.length ? `<div class="tabla"><table><tr><th>Persona</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th></th></tr>${vig.map((a) => `<tr><td>${esc(E(a.empleadoId).nombre)}</td><td>${a.tipo === 'libre' ? `<select data-motivo="${a.id}" aria-label="Motivo de la ausencia de ${esc(E(a.empleadoId).nombre)}"><option value="">Sin concretar</option>${['vacaciones', 'baja', 'permiso', 'falta'].map((k) => `<option value="${k}">${TIPO_AUS[k]}</option>`).join('')}</select>` : TIPO_AUS[a.tipo]}</td><td>${corta(a.desde)}</td><td>${corta(a.hasta)}</td><td class="n"><button class="mini" data-a="aus" data-id="${a.id}" data-v="anular">Anular</button></td></tr>`).join('')}</table></div>` : '<p class="vacio-txt">Nadie ausente.</p>'}`;
+        <div class="fila" style="margin-top:.6rem">${o.estado === 'aceptada' ? `<button class="pri" data-a="oferta" data-id="${o.id}" data-v="aprobar">Aprobar</button><button data-a="oferta" data-id="${o.id}" data-v="rechazar">Buscar a otra persona</button>` : `<button data-a="turno" data-id="${o.turnoId}">Asignar a mano</button>`}<button class="enlace" data-a="oferta" data-id="${o.id}" data-v="cancelar">Cancelar oferta</button></div>` : ''}</li>`).join('')}</ul>` : ''}`;
   },
   cambios() {
     const EST = { companero: ['ojo', 'Espera al compañero'], responsable: ['ojo', 'Por aprobar'], aprobado: ['ok', 'Aprobado'], rechazado: ['', 'Rechazado'], anulado: ['', 'Anulado'], caducado: ['', 'Caducado'] };
@@ -201,7 +201,7 @@ function dlgPersona(e) {
 }
 function dlgAusencia() {
   abrir(`<form id="fAus" class="pila"><h2>Registrar ausencia</h2><label>Persona<select name="empleadoId" required>${activos().map((e) => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select></label><label>Tipo<select name="tipo"><option value="baja">Baja</option><option value="falta">Falta</option><option value="permiso">Permiso</option><option value="vacaciones">Vacaciones</option><option value="libre">Sin concretar</option></select></label>
-    <div class="campos"><label>Desde<input type="date" name="desde" value="${S.hoy}" required></label><label>Hasta<input type="date" name="hasta" value="${S.hoy}" required></label></div><p class="fino gris">Sus turnos quedan libres. Los ya publicados se ofrecen al momento a quien mejor encaja. No anotes diagnósticos ni datos de salud.</p><div class="fila"><button class="pri">Registrar y buscar sustituto</button>${cerrar}</div></form>`);
+    <div class="campos"><label>Desde<input type="date" name="desde" value="${S.hoy}" required></label><label>Hasta<input type="date" name="hasta" value="${S.hoy}" required></label></div><p class="fino gris">Sus turnos de esos días quedan sin asignar. No se avisa a nadie para cubrirlos. No anotes diagnósticos ni datos de salud.</p><div class="fila"><button class="pri">Guardar</button>${cerrar}</div></form>`);
 }
 
 // ------------------------------------------------------------------ eventos
@@ -222,7 +222,7 @@ const A = {
   elegir(d) { $('#fTurno').elements.empleadoId.value = d.id; $('#fTurno').requestSubmit(); },
   ofertar: (d) => hacer('ofertas', { turnoId: d.id }, 'Oferta enviada'),
   'borrar-turno': (d) => hacer('turnos', { id: d.id, borrar: true }, 'Turno eliminado'),
-  ausencia: dlgAusencia, aus: (d) => hacer(`ausencias/${d.id}`, { accion: d.v }, { aprobar: 'Ausencia aprobada', rechazar: 'Solicitud rechazada', anular: 'Ausencia anulada' }[d.v]),
+  ausencia: dlgAusencia, aus: (d) => hacer(`ausencias/${d.id}`, { accion: d.v }, { aprobar: 'Ausencia aprobada', rechazar: 'Solicitud rechazada', anular: 'Ausencia anulada', vista: 'Marcada como vista' }[d.v]),
   oferta: (d) => hacer(`ofertas/${d.id}`, { accion: d.v }, { aprobar: 'Turno cubierto y confirmado', rechazar: 'Buscando a otra persona', cancelar: 'Oferta cancelada' }[d.v]),
   cambio: (d) => hacer(`cambios/${d.id}`, { accion: d.v }, d.v === 'aprobar' ? 'Cambio aprobado' : 'Cambio rechazado'),
   async csv() {
@@ -262,7 +262,7 @@ document.addEventListener('submit', async (ev) => {
   if (f.closest('#acceso')) {
     try { const r = await fetch('/api/panel/entrar', { method: 'POST', body: JSON.stringify({ pin: $('#pin').value }) }), j = await r.json(); if (!r.ok) throw new Error(j.error); token = j.token; sessionStorage.setItem('panel', token); $('#pin').value = ''; await cargar(); } catch (e) { decir(e.message, true); }
   } else if (f.id === 'fTurno') hacer('turnos', { ...d, id: f.dataset.id || undefined }, 'Turno guardado');
-  else if (f.id === 'fAus') hacer('ausencias', d, (r) => (r.liberados ? `Ausencia registrada. ${r.liberados} ${r.liberados === 1 ? 'turno liberado' : 'turnos liberados'}` : 'Ausencia registrada. No tenía turnos esos días'));
+  else if (f.id === 'fAus') hacer('ausencias', d, (r) => (r.liberados ? `Ausencia registrada. ${r.liberados} ${r.liberados === 1 ? 'turno queda' : 'turnos quedan'} sin asignar` : 'Ausencia registrada. No tenía turnos esos días'));
 
   else if (f.id === 'fPersona') {
     const nd = {}; for (const v of new FormData(f).getAll('nd')) { const i = v.indexOf('|'); (nd[v.slice(0, i)] = nd[v.slice(0, i)] || []).push(v.slice(i + 1)); }

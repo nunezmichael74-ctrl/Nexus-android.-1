@@ -23,7 +23,7 @@ La demo guarda sus datos aparte, en `data/demo`; bórrela para empezar de cero. 
 | Módulo | Funcionamiento |
 |---|---|
 | Generación | Cubre el mínimo por puesto, día y turno. Orden de prioridad: reglas legales, cobertura, menos extras y coste, reparto equilibrado. Conserva los turnos puestos a mano. |
-| Bajas | Al registrar la ausencia libera los turnos publicados, ordena candidatos y envía la oferta a los 5 mejores. El primero que acepta queda asignado, pendiente de aprobación. Si todos rechazan, sigue con los siguientes. |
+| Bajas | Registrar una ausencia solo la guarda y deja sus turnos sin asignar: no propone ni avisa a nadie. Si el responsable quiere cubrir uno, lo abre en Cuadrante y elige a una persona o pulsa «Ofrecer al equipo», que envía la oferta a los 5 mejores candidatos. El primero que acepta queda asignado, pendiente de aprobación. Si todos rechazan, sigue con los siguientes. |
 | Conflictos | Detecta solapes, descansos, horas, noches, habilidades, ausencias y huecos; propone solución para cada uno. Con conflictos no se puede publicar. Una semana publicada no admite cambios que incumplan. |
 | Cambios | El empleado solo ve cambios válidos. Se vuelve a validar cuando acepta el compañero y cuando aprueba el responsable. |
 | Avisos | Push, email y WhatsApp. El aviso queda siempre en la app aunque falle un canal. |
