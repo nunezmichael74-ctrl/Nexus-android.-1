@@ -114,6 +114,7 @@ button.dia.festivo:not(:disabled) { cursor: pointer; } button.dia.festivo:not(:d
 .movil { max-width: 34rem; margin: 0 auto; padding: 1rem 1rem 6rem; } .movil > * + * { margin-top: 1rem; } .movil section > * + * { margin-top: .7rem; }
 #pie ~ #tostada { bottom: 5.4rem; } #pie ~ #tostada:popover-open { inset: auto auto 5.4rem 50%; }
 .senal .hora { font-size: clamp(2.6rem, 14vw, 3.8rem); font-weight: 800; line-height: 1; letter-spacing: -.02em; margin: .5rem 0 .2rem; }
+.camiones { margin: 0; background: var(--papel); border: 1px solid var(--linea); border-radius: 6px; } .camiones div { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .7rem .9rem; } .camiones div + div { border-top: 1px solid var(--linea); } .camiones dd { margin: 0; text-align: right; } .camiones b { font-size: 1.9rem; font-weight: 800; line-height: 1; }
 .senal .gente { border-top: 2px solid rgb(255 255 255 / .45); margin-top: .9rem; padding-top: .7rem; }
 .dos { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; } .dos button { padding: 1.1rem .8rem 1rem; font-size: 1.1rem; } .dos button:only-child { grid-column: 1 / -1; }
 .pie { position: fixed; inset: auto 0 0; background: var(--papel); border-top: 1px solid var(--linea); display: flex; justify-content: center; padding-bottom: env(safe-area-inset-bottom); z-index: 10; }

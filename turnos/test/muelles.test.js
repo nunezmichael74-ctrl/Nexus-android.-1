@@ -181,3 +181,10 @@ test('horario de la semana: entradas dentro de la franja, sin tocar lo ajustado 
   await pide('horario', { semana: sem, horas: { 'm9|M7': '07:00', 'm9|T13': '13:00', 'm1-2|M7': '07:00' } }); s = await ver();
   assert.deepEqual(s.horario, {}); assert.deepEqual(de('m9', 'M7'), ['07:00-15:00']);
 });
+test('el equipo ve los camiones previstos de esta semana y la siguiente', async () => {
+  const hoy = (await pide('estado')).d.hoy, l = M.lunesDe(hoy), cod = (await pide('estado')).d.empleados.find((e) => e.activo !== false).codigo;
+  const ve = async () => (await (await fetch(`${url}/api/yo/estado`, { headers: { Authorization: `Bearer ${cod}` } })).json()).camiones;
+  await pide('volumen', { semana: l, cantidad: '' }); await pide('volumen', { semana: M.sumaDias(l, 7), cantidad: 185 });
+  assert.deepEqual(await ve(), [{ semana: l, cantidad: null }, { semana: M.sumaDias(l, 7), cantidad: 185 }]);
+  await pide('volumen', { semana: l, cantidad: 0 }); assert.equal((await ve())[0].cantidad, 0);
+});

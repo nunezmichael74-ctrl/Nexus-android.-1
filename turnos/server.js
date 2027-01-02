@@ -326,7 +326,7 @@ function vistaPanel(sem) {
   const anio = sem.slice(0, 4);
   return {
     version, hoy: hoy(), ahora: ahora(), semana: sem, publicada: estado.semanas[sem] || null, empresa: estado.empresa, reglas: reglas(),
-    muelles: estado.muelles, muellesCerrados: estado.muellesCerrados, festivos: estado.festivos, volumen: estado.volumenes[sem] || null, horario: estado.horarios[sem] || {}, rotacion: vistaRotacion(sem), fueraDeRotacion: fueraDeRotacion(c, sem),
+    muelles: estado.muelles, muellesCerrados: estado.muellesCerrados, festivos: estado.festivos, volumen: estado.volumenes[sem] ?? null, horario: estado.horarios[sem] || {}, rotacion: vistaRotacion(sem), fueraDeRotacion: fueraDeRotacion(c, sem),
     habilidades: estado.habilidades, tipos: estado.tipos.map((t) => ({ ...t, entradas: M.entradasDe(t) })), puestos: estado.puestos, cobertura: estado.cobertura,
     empleados: estado.empleados.map((e) => ({ ...sinSecretos(e), vacaciones: diasVacaciones(e.id, anio) })),
     turnos: estado.turnos.filter((t) => dentro(t, l - 1, l + 7)),
@@ -348,6 +348,7 @@ function vistaEmpleado(e) {
     version, hoy: hoy(), ahora: ahora(), empresa: estado.empresa, clavePush: canales.clavePublica, canalesServidor: canales.disponibles,
     yo: { id: e.id, nombre: e.nombre, email: e.email, telefono: e.telefono, horasSemana: e.horasSemana, canales: e.canales, pushActivo: !!e.push, vacaciones: diasVacaciones(e.id, hoy().slice(0, 4)), vacacionesTotal: r.vacaciones },
     festivos: estado.festivos, tipos: estado.tipos.map(({ id, nombre: n, color }) => ({ id, nombre: n, color })),
+    camiones: [0, 7].map((n) => M.sumaDias(M.lunesDe(hoy()), n)).map((l) => ({ semana: l, cantidad: estado.volumenes[l] ?? null })),
     semanas: Object.keys(estado.semanas).filter((x) => x >= M.sumaDias(desde, -6) && x <= hasta),
     turnos: visibles.filter((t) => t.empleadoId === e.id).map(limpio).sort((a, b) => (a.fecha + a.inicio < b.fecha + b.inicio ? -1 : 1)),
     equipo: visibles.filter((t) => t.empleadoId && t.empleadoId !== e.id).map((t) => ({ ...limpio(t), nombre: nombre(t.empleadoId) })),

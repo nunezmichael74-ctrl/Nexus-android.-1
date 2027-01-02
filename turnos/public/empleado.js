@@ -30,6 +30,7 @@ const PINTA = {
     return `<h1>Hola, ${esc(S.yo.nombre.split(' ')[0])}</h1>
       ${llama ? `<button class="opcion" data-a="vista" data-v="avisos"><span class="crece"><b>${llama === 1 ? 'Hay un turno disponible para ti' : `Hay ${llama} turnos disponibles para ti`}</b>Se lo queda quien acepte primero</span></button>` : ''}
       ${t ? `<div class="senal"><p><b>${cuando}</b>${pendiente(t) ? ', pendiente de aprobar' : ''}</p><p class="hora">${t.inicio}</p><p>${esc(t.puesto)}, hasta las ${t.fin}</p><p class="gente">${c.length ? `Con ${c.map((x) => esc(x.nombre)).join(', ')}` : 'Sin compañeros asignados a esa hora'}</p></div>` : '<p class="vacio-txt">No tienes turnos publicados. Te avisaremos cuando salga el próximo cuadrante.</p>'}
+      <section><h2>Camiones previstos</h2><dl class="camiones">${S.camiones.map((x, i) => `<div><dt>${i ? 'Semana que viene' : 'Esta semana'}<br><span class="gris fino">${rango(x.semana)}</span></dt><dd>${x.cantidad === null ? '<span class="gris">Sin confirmar</span>' : `<b>${x.cantidad}</b>`}</dd></div>`).join('')}</dl></section>
       ${!S.yo.pushActivo ? '<section><h2>Recibe tu horario en este móvil</h2><p>Activa los avisos para saber al momento cuándo se publica el cuadrante o cambia un turno.</p><button data-a="push">Activar avisos</button></section>' : ''}`;
   },
   turnos() {
