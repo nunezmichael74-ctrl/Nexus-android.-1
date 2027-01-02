@@ -157,13 +157,37 @@ function conflicto(c) {
 function abrir(html) { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); }
 const cerrar = '<button type="button" data-a="cerrar">Cerrar</button>';
 function preguntarHuecos(n) { abrir(`<div class="pila"><h2>Quedan ${n} turnos sin cubrir</h2><p>Puedes publicar igualmente: esos turnos quedarán en «Sin asignar» y podrás ofrecerlos al equipo.</p><div class="fila"><button class="pri" data-a="publicar" data-h="1">Publicar con huecos</button>${cerrar}</div></div>`); }
+// Franja de un turno: «manana», «tarde» o, si empieza fuera de ellas (p. ej. de noche), su propio tipo
+const franjaDe = (tp) => (tp.inicio < tp.entradas[0] || tp.inicio > tp.entradas[1] ? tp.id : deManana(tp) ? 'manana' : 'tarde');
+/** Tipo de turno de una franja en un puesto: el que tiene en «Personas necesarias» o, si no, el primero de la franja. */
+const tipoEn = (fr, puestoId) => { const ts = S.tipos.filter((x) => franjaDe(x) === fr); return ts.find((x) => S.cobertura.some((c) => c.puestoId === puestoId && c.tipoId === x.id && c.minimo.some(Boolean))) || ts[0]; };
+const entradaDe = (tp, puestoId, fecha) => (lunesDe(fecha) === semana && S.horario[`${puestoId}|${tp.id}`]) || tp.inicio;
+function campoEntrada(tp, v) {
+  if (!tp || franjaDe(tp) === tp.id) return `<input type="time" name="inicio" value="${v}" required>`;
+  return `<select name="inicio">${[...new Set([...entradas(tp), v])].sort().map((h) => `<option ${h === v ? 'selected' : ''}>${h}</option>`).join('')}</select>`;
+}
+/** Al cambiar la franja, el puesto o la entrada, ajusta el resto de horas del formulario. */
+function ajustarTurno(f, campo) {
+  const c = f.elements, antes = tipo(c.tipoId.value), fr = c.franja.value, habia = c.inicio.value;
+  if (campo === 'inicio') { if (antes && habia) c.fin.value = masHoras(habia, antes); return; }
+  const tp = tipoEn(fr, c.puestoId.value), era = f.dataset.entrada;
+  c.tipoId.value = tp ? tp.id : '';
+  const nueva = tp ? entradaDe(tp, c.puestoId.value, c.fecha.value || semana) : habia;
+  const v = campo === 'franja' || habia === era ? nueva : habia; // respeta la hora elegida a mano al cambiar de puesto
+  $('#entrada').innerHTML = campoEntrada(tp, v); f.dataset.entrada = nueva;
+  if (tp && v !== habia) c.fin.value = masHoras(v, tp);
+  if (tp && campo === 'franja') c.pausa.value = tp.pausa;
+}
 function dlgTurno(t) {
+  const tp = tipo(t.tipoId), fr = tp ? franjaDe(tp) : '', hay = new Set(S.tipos.map(franjaDe)), rot = (k) => { const e = S.tipos.find((x) => franjaDe(x) === k).entradas; return `${k === 'manana' ? 'Mañana' : 'Tarde'}, entrada de ${e[0]} a ${e[1]}`; };
+  const opciones = [...['manana', 'tarde'].filter((k) => hay.has(k)).map((k) => [k, rot(k)]), ...S.tipos.filter((x) => franjaDe(x) === x.id).map((x) => [x.id, x.nombre]), ['', 'A medida']];
   const nuevo = !t.id, pub = !!S.publicada, of = !nuevo && S.ofertas.some((o) => o.turnoId === t.id && ['abierta', 'aceptada', 'sincandidatos'].includes(o.estado));
-  abrir(`<form id="fTurno" class="pila" data-id="${t.id || ''}"><h2>${nuevo ? 'Nuevo turno' : `Turno del ${diaLargo(t.fecha)}`}</h2>
-    <div class="campos"><label>Turno<select name="tipoId">${S.tipos.map((x) => `<option value="${esc(x.id)}" ${x.id === t.tipoId ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}<option value="" ${t.tipoId ? '' : 'selected'}>A medida</option></select></label><label>Puesto<select name="puestoId">${S.puestos.map((p) => `<option value="${esc(p.id)}" ${p.id === t.puestoId ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}</select></label><label>Día<input type="date" name="fecha" value="${t.fecha}" required></label></div>
-    <div class="campos"><label>Entrada<input type="time" name="inicio" value="${t.inicio}" required></label><label>Salida<input type="time" name="fin" value="${t.fin}" required></label><label>Pausa (min)<input type="number" name="pausa" min="0" max="240" value="${t.pausa}"></label></div>
+  abrir(`<form id="fTurno" class="pila" data-id="${t.id || ''}" data-entrada="${tp ? entradaDe(tp, t.puestoId, t.fecha) : ''}"><h2>${nuevo ? 'Nuevo turno' : `Turno del ${diaLargo(t.fecha)}`}</h2>
+    <label>Turno<select name="franja">${opciones.map(([k, n]) => `<option value="${esc(k)}" ${k === fr ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+    <div class="campos"><label>Puesto<select name="puestoId">${S.puestos.map((p) => `<option value="${esc(p.id)}" ${p.id === t.puestoId ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}</select></label><label>Día<input type="date" name="fecha" value="${t.fecha}" required></label></div>
+    <div class="campos"><label>Entrada<span id="entrada">${campoEntrada(tp, t.inicio)}</span></label><label>Salida<input type="time" name="fin" value="${t.fin}" required></label><label>Pausa (min)<input type="number" name="pausa" min="0" max="240" value="${t.pausa}"></label></div>
     <label>Persona<select name="empleadoId"><option value="">Sin asignar</option>${activos().map((e) => `<option value="${e.id}" ${e.id === t.empleadoId ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select></label>
-    <div class="fila"><button class="pri">Guardar turno</button>${!nuevo && pub && !t.empleadoId && !of ? `<button type="button" data-a="ofertar" data-id="${t.id}">Ofrecer al equipo</button>` : ''}${nuevo ? '' : `<button type="button" class="mal" data-a="borrar-turno" data-id="${t.id}">Eliminar</button>`}${cerrar}</div>
+    <div class="fila"><button class="pri">Guardar turno</button>${!nuevo && pub && !t.empleadoId && !of ? `<button type="button" data-a="ofertar" data-id="${t.id}">Ofrecer al equipo</button>` : ''}<input type="hidden" name="tipoId" value="${esc(t.tipoId || '')}">${nuevo ? '' : `<button type="button" class="mal" data-a="borrar-turno" data-id="${t.id}">Eliminar</button>`}${cerrar}</div>
     <div id="cands" class="fino gris">Buscando quién encaja…</div></form>`);
   verCandidatos();
 }
@@ -245,7 +269,11 @@ const A = {
   resolver: (d) => hacer('resolver', { semana, id: d.id }, 'Resuelto'),
   'resolver-todo': () => hacer('resolver', { semana, todo: true }, (r) => { const q = S.conflictos.filter((c) => c.nivel !== 'aviso').length; return `${r.resueltos} ${r.resueltos === 1 ? 'cambio aplicado' : 'cambios aplicados'}${q ? `. Quedan ${q} sin solución automática` : ''}`; }),
   turno(d) { const t = S.turnos.find((x) => x.id === d.id) || (S.ofertas.find((o) => o.turnoId === d.id) || {}).turno; if (t) dlgTurno(t); },
-  nuevo(d) { const t = S.tipos[0]; if (!t || !S.puestos.length) return decir('Define antes un turno y un puesto en Ajustes', true); dlgTurno({ fecha: d.f, inicio: t.inicio, fin: t.fin, pausa: t.pausa, tipoId: t.id, puestoId: S.puestos[0].id, empleadoId: d.e || null }); },
+  nuevo(d) { const t = S.tipos[0]; if (!t || !S.puestos.length) return decir('Define antes un turno y un puesto en Ajustes', true); 
+    // Parte de la plaza que le toca a esa persona en la rotación
+    const fila = S.rotacion && S.rotacion.filas.find((x) => x.empleadoId === d.e), [p, k] = ((fila && fila.plazas[0]) || '').split('|'), ok = S.puestos.some((x) => x.id === p) && tipo(k);
+    const puestoId = ok ? p : S.puestos[0].id, tp = ok || t, inicio = entradaDe(tp, puestoId, d.f);
+    dlgTurno({ fecha: d.f, inicio, fin: masHoras(inicio, tp), pausa: tp.pausa, tipoId: tp.id, puestoId, empleadoId: d.e || null }); },
   elegir(d) { $('#fTurno').elements.empleadoId.value = d.id; $('#fTurno').requestSubmit(); },
   ofertar: (d) => hacer('ofertas', { turnoId: d.id }, 'Oferta enviada'),
   'borrar-turno': (d) => hacer('turnos', { id: d.id, borrar: true }, 'Turno eliminado'),
@@ -282,8 +310,7 @@ document.addEventListener('change', async (ev) => {
   if (x.id === 'volumen') hacer('volumen', { semana, cantidad: x.value }, 'Cantidad guardada');
   if (x.id === 'importar' && x.files[0]) { try { await hacer('importar', JSON.parse(await x.files[0].text()), (r) => `Cargadas ${r.empleados} personas y ${r.turnos} turnos. Revisa y publica`); } catch { decir('El archivo no es una configuración válida', true); } x.value = ''; }
   if (f) {
-    if (x.name === 'tipoId' && tipo(x.value)) { const t = tipo(x.value); f.elements.inicio.value = t.inicio; f.elements.fin.value = t.fin; f.elements.pausa.value = t.pausa; }
-    if (x.name === 'inicio' || x.name === 'fin') { const k = S.tipos.find((t) => t.inicio === f.elements.inicio.value && t.fin === f.elements.fin.value); if (k) f.elements.tipoId.value = k.id; } // si no coincide, sigue siendo el mismo turno con otra hora
+    if (['franja', 'puestoId', 'inicio'].includes(x.name)) ajustarTurno(f, x.name);
     if (x.name !== 'empleadoId') verCandidatos();
   }
 });
