@@ -332,9 +332,15 @@ document.addEventListener('submit', async (ev) => {
       tipos: $$('#tTipos tr[data-id]').map((tr) => ({ id: tr.dataset.id, nombre: v(tr, 'n'), inicio: v(tr, 'i'), fin: v(tr, 'f'), pausa: v(tr, 'p'), color: v(tr, 'c') })),
       puestos: $$('#tPuestos tr[data-id]').map((tr) => ({ id: tr.dataset.id, nombre: v(tr, 'n'), muelles: v(tr, 'm').split(/[\s,;-]+/).filter(Boolean), refuerzo: $('input[name=r]', tr).checked, habilidades: $$('input:checked:not([name=r])', tr).map((x) => x.value) })) };
     if ($('#tCob')) c.cobertura = $$('#tCob tr[data-p]').map((tr) => ({ puestoId: tr.dataset.p, tipoId: tr.dataset.t, minimo: $$('input', tr).map((i) => Number(i.value)) }));
+    // Quitar un puesto, un turno o una cifra por descuido deja muelles sin planificar: se confirma antes
+    const plazas = (cob, ps, ts) => cob.filter((x) => ps.some((y) => y.id === x.puestoId) && ts.some((y) => y.id === x.tipoId)).reduce((n, x) => n + x.minimo.reduce((m, y) => m + y, 0), 0);
+    const antes = plazas(S.cobertura, S.puestos, S.tipos), ahora = plazas(c.cobertura || S.cobertura, c.puestos, c.tipos), fuera = S.puestos.filter((x) => !c.puestos.some((y) => y.id === x.id)).map((x) => x.nombre);
+    if ((ahora < antes || fuera.length) && !confirm(`${fuera.length ? `Vas a quitar: ${fuera.join(', ')}.\n` : ''}Los turnos de una semana normal pasan de ${antes} a ${ahora}. ¿Guardar los cambios?`)) return;
     delete f.dataset.tocado; if (!await hacer('ajustes', c, 'Ajustes guardados')) tocar();
   }
 });
 dlg.addEventListener('click', (ev) => { if (ev.target === dlg) dlg.close(); });
 if (token) refrescar(); else { $('#acceso').hidden = false; }
 escuchar(refrescar); setInterval(refrescar, 60000);
+// La rueda del ratón desplaza la página; no debe cambiar la cifra de la casilla activa
+document.addEventListener('wheel', () => { const x = document.activeElement; if (x && x.type === 'number') x.blur(); }, { passive: true });
