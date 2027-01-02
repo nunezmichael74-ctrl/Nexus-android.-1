@@ -19,6 +19,12 @@ const hora = (ts) => { if (!ts) return '—'; const d = new Date(ts); return `${
 const fechaTs = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const mayus = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** Correo y móvil propios, con la casilla para recibir avisos por cada medio. Lo usan el equipo y el responsable. */
+const camposCanales = (p, disp) => [['email', 'Recibir avisos por correo', 'porEmail', 'Tu correo', 'type="email" autocomplete="email"'], ['whatsapp', 'Recibir avisos por WhatsApp', 'porWhatsapp', 'Tu móvil', 'type="tel" autocomplete="tel"']].map(([k, t, n, l, at]) => {
+  const no = !disp[k] && !p.canales[k], campo = k === 'email' ? 'email' : 'telefono';
+  return `<div><label class="casilla"><input type="checkbox" name="${n}" ${p.canales[k] ? 'checked' : ''} ${no ? 'disabled' : ''}> ${t}${no ? ' (aún no disponible)' : ''}</label><label>${l}<input name="${campo}" ${at} maxlength="${k === 'email' ? 120 : 20}" value="${esc(p[campo] || '')}"></label></div>`;
+}).join('');
+
 let tTostada;
 function decir(msg, mal) {
   const t = $('#tostada'); t.textContent = msg; t.className = mal ? 'mal' : '';

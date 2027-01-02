@@ -26,7 +26,7 @@ La demo guarda sus datos aparte, en `data/demo`; bórrela para empezar de cero. 
 | Bajas | Registrar una ausencia solo la guarda y deja sus turnos sin asignar: no propone ni avisa a nadie. Si coincide en algún día con otra ausencia de la misma persona, manda la nueva y la anterior conserva el resto de días. Si el responsable quiere cubrir uno, lo abre en Cuadrante y elige a una persona o pulsa «Ofrecer al equipo», que envía la oferta a los 5 mejores candidatos. El primero que acepta queda asignado, pendiente de aprobación. Si todos rechazan, sigue con los siguientes. |
 | Conflictos | Detecta solapes, descansos, horas, noches, habilidades, ausencias y huecos; propone solución para cada uno. Con conflictos no se puede publicar. Una semana publicada no admite cambios que incumplan. |
 | Cambios | El empleado solo ve cambios válidos. Se vuelve a validar cuando acepta el compañero y cuando aprueba el responsable. |
-| Avisos | Push, email y WhatsApp. El aviso queda siempre en la app aunque falle un canal. |
+| Avisos | Push, email y WhatsApp, para el equipo y el responsable. Las cuentas que envían se configuran en Ajustes, con un envío de prueba. El aviso queda siempre en la app aunque falle un canal. |
 | Horas | Horas del mes por persona según las semanas publicadas: ordinarias, extra, festivo, noche y ausencias, con descarga en CSV. Son horas **planificadas**: no sustituyen al registro diario de jornada que la empresa debe llevar (art. 34.9 ET). |
 
 **Sobre la «IA»**: es un motor de optimización con restricciones (`lib/motor.js`), no un modelo de lenguaje. Para
@@ -94,15 +94,16 @@ docker compose up -d
 | `ADMIN_PIN` | PIN del panel. Si falta, se genera uno en cada arranque y se muestra en la consola |
 | `PORT`, `DATA_DIR`, `TZ` | 3000, `./data`, `Europe/Madrid` |
 | `PUBLIC_URL` | Dirección pública, para los enlaces de los emails |
-| `SMTP_URL`, `EMAIL_FROM` | Activan el email |
-| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_TEMPLATE`, `WHATSAPP_LANG` | Activan WhatsApp (Cloud API de Meta, de pago). Necesita una plantilla aprobada con `{{1}}` = nombre y `{{2}}` = texto. `WHATSAPP_API` permite fijar otra versión |
+| `SMTP_URL`, `EMAIL_FROM` | Activan el email sin pasar por el panel. Lo guardado en el panel manda |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_TEMPLATE`, `WHATSAPP_LANG` | Activan WhatsApp sin pasar por el panel (Cloud API de Meta, de pago). Necesita una plantilla aprobada con `{{1}}` = nombre y `{{2}}` = texto. `WHATSAPP_API` permite fijar otra versión |
 | `TRUST_PROXY` | `1` solo si hay un proxy delante |
 
-**Copias de seguridad**: `deploy/copia.sh` guarda la carpeta de datos (`estado.json`, `vapid.json`).
+**Copias de seguridad**: `deploy/copia.sh` guarda la carpeta de datos (`estado.json`, `vapid.json`, `canales.json`). `canales.json` lleva la contraseña del correo y la clave de WhatsApp: trata las copias como secretas.
 
 ## Protección de datos
 
-- El email y el WhatsApp personales solo se usan si el empleado los activa en su app; puede quitarlos cuando quiera.
+- El email y el WhatsApp personales solo se usan si el empleado los activa en su app, donde también los escribe; puede quitarlos cuando quiera.
+- Los avisos al responsable por email o WhatsApp no dicen el motivo de una ausencia.
 - Los compañeros ven nombre, puesto y horario; nunca el motivo de una ausencia. No hay campo para diagnósticos.
 - Sin fichaje, geolocalización ni biometría.
 - Al quitar a alguien se borran su email y teléfono, y se conservan sus turnos pasados. Avisos y ofertas se borran a los 90 días.

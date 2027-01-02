@@ -3,7 +3,7 @@ let S = null, vista = 'cuadrante', semana = '', mesF = '', horasMes = [], ocupad
 let token = sessionStorage.getItem('panel') || '';
 const zona = $('#zona'), dlg = $('#dlg');
 const api = cliente('panel', () => token, (m) => { token = ''; sessionStorage.removeItem('panel'); if (dlg.open) dlg.close(); $('#app').hidden = true; $('#acceso').hidden = false; $('#pin').focus(); });
-const E = (id) => S.empleados.find((e) => e.id === id) || { nombre: 'Persona eliminada', habilidades: [] };
+const E = (id) => (id === 'responsable' ? { nombre: 'Responsable', habilidades: [] } : 0) || S.empleados.find((e) => e.id === id) || { nombre: 'Persona eliminada', habilidades: [] };
 const P = (id) => (S.puestos.find((p) => p.id === id) || { nombre: 'Puesto eliminado' }).nombre;
 const tipo = (id) => S.tipos.find((t) => t.id === id);
 const activos = () => S.empleados.filter((e) => e.activo !== false).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
@@ -133,6 +133,11 @@ const PINTA = {
   ajustes() {
     const r = S.reglas, num = (k, t, a, z, paso = 1) => `<label>${t}<input type="number" name="r_${k}" value="${r[k]}" min="${a}" max="${z}" step="${paso}" required></label>`;
     return `<form id="ajustes" class="pila"><div class="fila"><h1 class="crece">Ajustes</h1><button class="pri">Guardar ajustes</button></div>
+      <section><h2>Avisos por correo y WhatsApp</h2><dl class="canales" style="max-width:40rem">${[
+    ['Correo que envía los avisos', S.canales.email ? `Listo${S.cuentas.email ? `<br><span class="gris fino">${esc(S.cuentas.email.cuenta)}</span>` : ''}` : '<span class="marca ojo">Sin configurar</span>', 'cuenta-email', 'Configurar'],
+    ['WhatsApp que envía los avisos', S.canales.whatsapp ? 'Listo' : '<span class="marca ojo">Sin configurar</span>', 'cuenta-whatsapp', 'Configurar'],
+    ['Tus avisos como responsable', [S.responsable?.canales.email && 'Correo', S.responsable?.canales.whatsapp && 'WhatsApp'].filter(Boolean).join(' y ') || '<span class="gris">Desactivados</span>', 'mis-avisos', 'Elegir'],
+  ].map(([n, v, a, b]) => `<div><dt>${n}</dt><dd>${v}</dd><dd><button type="button" class="mini" data-a="${a}" aria-label="${b}: ${n}">${b}</button></dd></div>`).join('')}</dl><p class="gris fino">Cada persona del equipo activa los suyos en su app, en «Mis datos».</p></section>
       <label style="max-width:24rem">Nombre de la empresa o centro<input name="empresa" value="${esc(S.empresa)}" maxlength="60"></label>
       <div class="campos" style="max-width:40rem"><label>Número de muelles<input type="number" name="muelles" min="0" max="200" value="${S.muelles}" required></label><label>Muelles deshabilitados<input name="muellesCerrados" value="${S.muellesCerrados.join(', ')}" placeholder="10, 11"></label><label>Festivos (dd/mm/aaaa, separados por comas)<input name="festivos" value="${S.festivos.map((f) => f.split('-').reverse().join('/')).join(', ')}"></label></div>
       <label style="max-width:40rem">Habilidades y carnés, separados por comas<input name="habilidades" value="${esc(S.habilidades.join(', '))}" placeholder="Carretilla, Preparación, ADR"></label>
@@ -141,8 +146,7 @@ const PINTA = {
       <h2>Personas necesarias</h2>${S.puestos.length && S.tipos.length ? `<div class="tabla"><table class="matriz" id="tCob"><tr><th>Puesto y turno</th>${DIAS.map((d) => `<th>${mayus(d)}</th>`).join('')}</tr>${S.puestos.flatMap((p) => S.tipos.map((t) => { const c = S.cobertura.find((x) => x.puestoId === p.id && x.tipoId === t.id); return `<tr data-p="${esc(p.id)}" data-t="${esc(t.id)}"><td><span class="punto" style="--c:${t.color}"></span> ${esc(p.nombre)}, ${esc(t.nombre.toLowerCase())}</td>${DIAS.map((d, i) => `<td><input type="number" min="0" max="50" value="${c ? c.minimo[i] : 0}" aria-label="${esc(p.nombre)}, ${esc(t.nombre)}, ${DIAS_L[i]}"></td>`).join('')}</tr>`; })).join('')}</table></div>` : '<p class="vacio-txt">Guarda al menos un turno y un puesto para indicar la cobertura.</p>'}
       <h2>Convenio y descansos</h2><p class="gris fino">Los valores iniciales son los mínimos del Estatuto de los Trabajadores. Ajusta los que mejore tu convenio; no se admiten valores menos protectores en descansos, extras y vacaciones.</p>
       <div class="campos">${num('jornadaCompleta', 'Jornada completa (h/semana)', 1, 40, .25)}${num('maxSemana', 'Máximo semanal con extras (h)', 1, 60)}${num('maxDia', 'Máximo diario (h)', 1, 12, .25)}${num('descansoJornadas', 'Descanso entre jornadas (h)', 12, 24)}${num('descansoSemanal', 'Descanso semanal seguido (h)', 36, 96)}${num('horasAnuales', 'Horas anuales del convenio', 1, 1826)}${num('maxExtraAnual', 'Horas extra al año', 0, 80)}${num('semanasNoche', 'Semanas seguidas de noche', 1, 2)}${num('pausaMin', 'Pausa mínima (min)', 15, 120)}${num('recargoExtra', 'Coste de la hora extra (×)', 1, 5, .05)}${num('vacaciones', 'Vacaciones (días naturales)', 30, 60)}${num('candidatosOferta', 'Personas por oferta', 1, 20)}</div>
-      <label class="casilla"><input type="checkbox" name="r_pausaPagada" ${r.pausaPagada ? 'checked' : ''}> La pausa cuenta como tiempo de trabajo</label>
-      <h2>Canales de aviso del servidor</h2><p>Móvil: listo. Email: ${S.canales.email ? 'listo' : 'sin configurar'}. WhatsApp: ${S.canales.whatsapp ? 'listo' : 'sin configurar'}.</p></form>`;
+      <label class="casilla"><input type="checkbox" name="r_pausaPagada" ${r.pausaPagada ? 'checked' : ''}> La pausa cuenta como tiempo de trabajo</label></form>`;
   },
 };
 const filaTipo = (t) => `<tr data-id="${esc(t.id || '')}"><td><input name="n" value="${esc(t.nombre || '')}" aria-label="Nombre" style="width:9rem;text-align:left" required></td><td><input name="i" type="time" value="${t.inicio || '06:00'}" aria-label="Entrada" style="width:7rem" required></td><td><input name="f" type="time" value="${t.fin || '14:00'}" aria-label="Salida" style="width:7rem" required></td><td><input name="p" type="number" min="0" max="240" value="${t.pausa ?? 15}" aria-label="Pausa en minutos"></td><td><input name="c" type="color" value="${t.color || '#3c8d7a'}" aria-label="Color"></td><td><button type="button" class="mini mal" data-a="quitar-fila">Quitar</button></td></tr>`;
@@ -287,6 +291,25 @@ const A = {
   persona: (d) => dlgPersona(d.id && E(d.id)),
   async copiar(d) { try { await navigator.clipboard.writeText(`Tu app de turnos: ${location.origin}\nTu código personal: ${d.v}`); decir('Mensaje de acceso copiado'); } catch { decir(`Código: ${d.v}`); } },
   'nuevo-codigo': (d) => hacer(`empleados/${d.id}`, { accion: 'codigo' }, 'Código cambiado. El anterior ya no sirve'),
+  'mis-avisos'() {
+    abrir(`<form id="fMisAvisos" class="pila"><h2>Tus avisos como responsable</h2><p>Te avisamos cuando alguien comunica una ausencia o pide días, y cuando un cambio o un turno aceptado espera tu aprobación.</p><label>Tu nombre<input name="nombre" maxlength="80" value="${esc(S.responsable?.nombre || '')}"></label>${camposCanales(S.responsable || { canales: {} }, S.canales)}<div class="fila"><button class="pri">Guardar</button>${cerrar}</div></form>`);
+  },
+  'cuenta-email'() {
+    const c = S.cuentas.email;
+    abrir(`<form id="fCuenta" data-canal="email" class="pila"><h2>Correo que envía los avisos</h2><p>Usa una cuenta de Gmail solo para esto, no la tuya personal. Necesita la verificación en dos pasos y una <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">contraseña de aplicación</a> de 16 letras.</p>
+      <label>Cuenta de correo<input type="email" name="cuenta" required maxlength="120" autocomplete="off" value="${esc(c?.cuenta || '')}"></label><label>Contraseña de aplicación<input type="password" name="clave" required maxlength="200" autocomplete="new-password"></label>
+      <details ${c && c.servidor !== 'smtp.gmail.com' ? 'open' : ''}><summary>No es de Gmail</summary><div class="campos"><label>Servidor de salida (SMTP)<input name="servidor" maxlength="120" placeholder="smtp.empresa.es" value="${esc(c && c.servidor !== 'smtp.gmail.com' ? c.servidor : '')}"></label><label>Puerto<input type="number" name="puerto" min="1" max="65535" value="${c?.puerto || 587}"></label></div></details>
+      <p class="gris fino">Enviaremos un correo de prueba a ${S.responsable?.email ? esc(S.responsable.email) : 'esa misma cuenta'}. Solo se guarda si funciona.</p><div class="fila"><button class="pri">Probar y guardar</button>${c ? '<button type="button" class="mal" data-a="quitar-cuenta" data-c="email">Quitar</button>' : ''}${cerrar}</div></form>`);
+  },
+  'cuenta-whatsapp'() {
+    const c = S.cuentas.whatsapp;
+    abrir(`<form id="fCuenta" data-canal="whatsapp" class="pila"><h2>WhatsApp que envía los avisos</h2><p>Hace falta una cuenta de WhatsApp Business Platform de la empresa, con un número propio y una plantilla aprobada. Meta cobra cada mensaje. Los tres datos salen de <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">la app de la empresa en Meta</a>.</p>
+      <div class="campos"><label>Identificador del número<input name="numero" required inputmode="numeric" maxlength="30" autocomplete="off" value="${esc(c?.numero || '')}"></label><label>Nombre de la plantilla<input name="plantilla" required maxlength="120" autocomplete="off" value="${esc(c?.plantilla || 'aviso_turno')}"></label><label>Idioma<input name="idioma" required maxlength="10" value="${esc(c?.idioma || 'es')}"></label></div>
+      <label>Clave de acceso permanente<input type="password" name="token" required maxlength="1000" autocomplete="new-password"></label><label>Móvil que recibirá la prueba<input type="tel" name="prueba" required maxlength="20" value="${esc(S.responsable?.telefono || '')}"></label>
+      <details><summary>Texto de la plantilla</summary><p>Categoría «Utilidad», idioma español:</p><p><b>Hola, {{1}}. Aviso de turnos: {{2}} Consulta los detalles en la app.</b></p></details>
+      <p class="gris fino">Solo se guarda si la prueba funciona.</p><div class="fila"><button class="pri">Probar y guardar</button>${c ? '<button type="button" class="mal" data-a="quitar-cuenta" data-c="whatsapp">Quitar</button>' : ''}${cerrar}</div></form>`);
+  },
+  'quitar-cuenta': (d) => hacer(`cuentas/${d.c}`, { quitar: true }, 'Cuenta quitada. Los avisos siguen saliendo en la app'),
   desactivar(d) { const e = E(d.id); abrir(`<div class="pila"><h2>¿Quitar a ${esc(e.nombre)} del equipo?</h2><p>Sus turnos futuros quedan libres y se borran su email y su teléfono. Sus turnos pasados se conservan para el resumen de horas.</p><div class="fila"><button class="pri" data-a="desactivar-si" data-id="${e.id}">Quitar del equipo</button>${cerrar}</div></div>`); },
   'desactivar-si': (d) => hacer(`empleados/${d.id}`, { accion: 'desactivar' }, 'Ya no está en el equipo'),
   cerrar: () => dlg.close(),
@@ -319,6 +342,8 @@ document.addEventListener('submit', async (ev) => {
   if (f.closest('#acceso')) {
     try { const r = await fetch('/api/panel/entrar', { method: 'POST', body: JSON.stringify({ pin: $('#pin').value }) }), j = await r.json(); if (!r.ok) throw new Error(j.error); token = j.token; sessionStorage.setItem('panel', token); $('#pin').value = ''; await cargar(); } catch (e) { decir(e.message, true); }
   } else if (f.id === 'fTurno') hacer('turnos', { ...d, id: f.dataset.id || undefined }, 'Turno guardado');
+  else if (f.id === 'fMisAvisos') hacer('responsable', d, 'Preferencias guardadas');
+  else if (f.id === 'fCuenta') { const b = $('button.pri', f); b.disabled = true; b.textContent = 'Enviando la prueba…'; if (!await hacer(`cuentas/${f.dataset.canal}`, d, (r) => `Cuenta guardada. Prueba enviada a ${r.destino}`)) { b.disabled = false; b.textContent = 'Probar y guardar'; } }
   else if (f.id === 'fHorario') hacer('horario', { semana, cantidad: d.cantidad, horas: Object.fromEntries($$('[data-h]', f).map((s) => [s.dataset.h, s.value])) }, (r) => (r.retirada ? 'Horario guardado. Revisa la semana y publícala de nuevo' : 'Horario guardado'));
   else if (f.id === 'fAus') hacer('ausencias', d, (r) => (r.ajustadas.length ? `Ausencia registrada. Sustituye en esos días a: ${r.ajustadas.map((x) => `${TIPO_AUS[x.tipo].toLowerCase()} del ${corta(x.desde)} al ${corta(x.hasta)}`).join(', ')}` : r.liberados ? `Ausencia registrada. ${r.liberados} ${r.liberados === 1 ? 'turno queda' : 'turnos quedan'} sin asignar` : 'Ausencia registrada. No tenía turnos esos días'));
 

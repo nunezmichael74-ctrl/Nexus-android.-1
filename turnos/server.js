@@ -30,7 +30,7 @@ const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const nuevoCodigo = () => Array.from({ length: 10 }, () => ALFABETO[crypto.randomInt(ALFABETO.length)]).join('');
 
 // ---------------------------------------------------------------- estado
-const VACIO = { empresa: 'Mi empresa', reglas: {}, habilidades: [], tipos: [], puestos: [], cobertura: [], empleados: [], turnos: [], semanas: {}, ausencias: [], ofertas: [], cambios: [], avisos: [], muelles: 14, muellesCerrados: [], festivos: [], volumenes: {}, horarios: {}, rotacion: null };
+const VACIO = { empresa: 'Mi empresa', reglas: {}, habilidades: [], tipos: [], puestos: [], cobertura: [], empleados: [], turnos: [], semanas: {}, ausencias: [], ofertas: [], cambios: [], avisos: [], muelles: 14, muellesCerrados: [], festivos: [], volumenes: {}, horarios: {}, rotacion: null, responsable: null };
 let estado;
 if (fs.existsSync(FICHERO)) estado = { ...structuredClone(VACIO), ...JSON.parse(fs.readFileSync(FICHERO, 'utf8')) }; // si está dañado, mejor no arrancar que perder datos
 else estado = { ...structuredClone(VACIO), ...(process.env.DEMO ? require('./lib/demo')(nuevoCodigo) : {
@@ -96,6 +96,13 @@ function avisar(empId, titulo, texto, url = '/') {
   const a = { id: nuevoId(), empleadoId: empId, titulo, texto, url, ts: ahora(), leido: false, canales: {} };
   estado.avisos.push(a);
   porEnviar.push([e, a]);
+}
+/** Al responsable, solo por email y WhatsApp y si los ha activado. En el panel ya ve todo lo pendiente. */
+function avisarResponsable(titulo, texto) {
+  const r = estado.responsable;
+  if (!r || !(r.canales.email || r.canales.whatsapp)) return;
+  const a = { id: nuevoId(), empleadoId: 'responsable', titulo, texto, url: '/panel', ts: ahora(), leido: true, canales: {} };
+  estado.avisos.push(a); porEnviar.push([r, a]);
 }
 /** Envío externo, siempre después de guardar: si un canal falla, el aviso sigue visible en la app. */
 function enviarAvisos() {
@@ -192,12 +199,26 @@ const hora = (s) => { exigir(/^([01]\d|2[0-3]):[0-5]\d$/.test(s), 'Hora no váli
 const mes = (s) => { exigir(/^20\d\d-(0[1-9]|1[0-2])$/.test(s || ''), 'Mes no válido'); return s; };
 const buscar = (lista, id, que) => { const x = lista.find((y) => y.id === id); exigir(x, `No existe ${que}`, 404); return x; };
 
+function contacto(b) {
+  const email = texto(b.email, 120), telefono = texto(b.telefono, 20);
+  exigir(!email || /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email), 'El email no es válido');
+  exigir(!telefono || (/^\+?[\d ]{9,18}$/.test(telefono) && telefono.replace(/\D/g, '').length >= 9), 'El teléfono no es válido');
+  return { email, telefono };
+}
+/** Contacto y canales que elige la propia persona. Devuelve los canales que acaba de activar. */
+function elegirCanales(e, b) {
+  const c = contacto(b), previos = e.canales, quiere = { email: !!b.porEmail, whatsapp: !!b.porWhatsapp };
+  exigir(!quiere.email || c.email, 'Escribe tu correo para recibir los avisos por email'); exigir(!quiere.whatsapp || c.telefono, 'Escribe tu móvil para recibir los avisos por WhatsApp');
+  for (const k of ['email', 'whatsapp']) exigir(!quiere[k] || previos[k] || canales.disponibles[k], 'Ese medio todavía no está configurado en el servidor', 409);
+  const nuevos = (quiere.email && (!previos.email || c.email !== e.email)) || (quiere.whatsapp && (!previos.whatsapp || c.telefono !== e.telefono));
+  Object.assign(e, c, { canales: { ...quiere, desde: ahora() } });
+  return nuevos;
+}
 function datosEmpleado(b, previo = {}) {
   const e = { ...previo };
   e.nombre = texto(b.nombre); exigir(e.nombre, 'Escribe el nombre');
   e.numero = texto(b.numero, 20);
-  e.email = texto(b.email, 120); exigir(!e.email || /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(e.email), 'El email no es válido');
-  e.telefono = texto(b.telefono, 20); exigir(!e.telefono || /^\+?[\d ]{9,18}$/.test(e.telefono), 'El teléfono no es válido');
+  Object.assign(e, contacto(b));
   e.horasSemana = numero(b.horasSemana, 1, reglas().jornadaCompleta, 'Horas de contrato');
   e.complementarias = numero(b.complementarias || 0, 0, 30, 'Horas complementarias');
   e.costeHora = numero(b.costeHora || 0, 0, 500, 'Coste por hora');
@@ -335,7 +356,7 @@ function vistaPanel(sem) {
     ofertas: estado.ofertas.filter((o) => VIVAS.includes(o.estado) || o.creada > ahora() - 7 * 86400000).map((o) => ({ ...o, turno: estado.turnos.find((t) => t.id === o.turnoId) || null })).reverse(),
     cambios: estado.cambios.filter((x) => ['companero', 'responsable'].includes(x.estado) || x.creado > ahora() - 14 * 86400000)
       .map((x) => ({ ...x, turno: estado.turnos.find((t) => t.id === x.turnoId) || null, porTurno: estado.turnos.find((t) => t.id === x.porTurnoId) || null, problema: x.estado === 'responsable' ? comprobarCambio(x) : null })).reverse(),
-    canales: canales.disponibles,
+    canales: canales.disponibles, cuentas: canales.cuentas, responsable: estado.responsable,
     envios: estado.avisos.slice(-40).reverse().map(({ empleadoId, titulo, ts, leido, canales: k }) => ({ empleadoId, titulo, ts, leido, canales: k })),
   };
 }
@@ -507,6 +528,31 @@ const panel = {
     if (b.accion === 'aprobar') { a.estado = 'aprobada'; avisar(a.empleadoId, 'Ausencia aprobada', `Aprobada: ${a.tipo}, ${dias}.`); return { liberados: aplicarAusencia(a) }; }
     a.estado = 'rechazada'; avisar(a.empleadoId, 'Ausencia no aprobada', `No aprobada: ${a.tipo}, ${dias}.`);
   },
+  'POST responsable': (_, b) => {
+    const r = { push: null, canales: { email: false, whatsapp: false }, ...estado.responsable, nombre: texto(b.nombre) || 'Responsable' };
+    const nuevos = elegirCanales(r, b); estado.responsable = r;
+    if (nuevos) avisarResponsable('Avisos activados', 'Aquí recibirás las ausencias, los cambios y los turnos que esperan tu respuesta.');
+  },
+  // Cuenta que envía los avisos: se prueba con un envío real y solo se guarda si funciona
+  'POST cuentas/:id': async (_, b, id) => {
+    exigir(['email', 'whatsapp'].includes(id), 'No existe ese medio', 404);
+    if (b.quitar) { await canales.configurar(id, null); return; }
+    const r = estado.responsable || {}, destino = { nombre: r.nombre || 'Responsable', canales: {} };
+    let cuenta;
+    if (id === 'email') {
+      const { email } = contacto({ email: b.cuenta }); exigir(email, 'Escribe la cuenta de correo');
+      const gmail = /@(gmail|googlemail)\.com$/i.test(email), servidor = texto(b.servidor, 120) || (gmail ? 'smtp.gmail.com' : '');
+      exigir(/^[A-Za-z0-9.-]+$/.test(servidor), 'Escribe el servidor de salida (SMTP) de ese correo');
+      cuenta = { cuenta: email, servidor, puerto: numero(b.puerto || 587, 1, 65535, 'Puerto'), clave: gmail ? texto(b.clave, 200).replace(/\s/g, '') : texto(b.clave, 200) };
+      exigir(cuenta.clave, 'Escribe la contraseña'); destino.email = r.email || email;
+    } else {
+      cuenta = { numero: texto(b.numero, 30), token: texto(b.token, 1000), plantilla: texto(b.plantilla, 120), idioma: texto(b.idioma, 10) || 'es' };
+      exigir(/^\d{5,}$/.test(cuenta.numero), 'El identificador del número solo lleva cifras'); exigir(cuenta.token && /^[\x21-\x7e]+$/.test(cuenta.token), 'Escribe la clave de acceso'); exigir(/^[a-z0-9_]+$/.test(cuenta.plantilla), 'El nombre de la plantilla solo lleva minúsculas, cifras y guion bajo');
+      destino.telefono = contacto({ telefono: b.prueba || r.telefono }).telefono; exigir(destino.telefono, 'Escribe el móvil que recibirá la prueba');
+    }
+    const mal = await canales.configurar(id, cuenta, destino, estado.empresa); exigir(!mal, mal, 409);
+    return { destino: destino.email || destino.telefono };
+  },
   'POST empleados': (_, b) => { exigir(estado.empleados.length < 500, 'Límite de 500 personas'); estado.empleados.push(datosEmpleado(b, { id: nuevoId(), codigo: nuevoCodigo(), activo: true, canales: { email: false, whatsapp: false }, push: null })); rehacerRotacion(); },
   'POST empleados/:id': (_, b, id) => {
     const e = buscar(estado.empleados, id, 'esa persona');
@@ -590,7 +636,11 @@ const yo = {
       const v = M.bloqueos(M.alAsignar(ctx(), e, [t])); exigir(!v.length, v.length ? `Ya no puedes cubrirlo: ${v[0].texto}` : '', 409);
       for (const x of o.candidatos) if (x.estado === 'enviada') x.estado = 'cerrada';
       c.estado = 'aceptada'; o.estado = 'aceptada'; o.aceptadaPor = e.id; o.aceptada = ahora(); t.empleadoId = e.id;
-    } else { c.estado = 'rechazada'; if (!o.candidatos.some((x) => x.estado === 'enviada')) ampliarOferta(o); }
+      avisarResponsable('Turno aceptado, falta tu aprobación', `${e.nombre} acepta cubrir ${describe(t)}.`);
+    } else {
+      c.estado = 'rechazada'; if (!o.candidatos.some((x) => x.estado === 'enviada')) ampliarOferta(o);
+      if (o.estado === 'sincandidatos') avisarResponsable('Turno sin candidatos', `Nadie más puede cubrir ${describe(t)}.`);
+    }
   },
   'GET cambios': (e, _, __, q) => {
     const t = buscar(estado.turnos, q.get('turno'), 'el turno'); exigir(t.empleadoId === e.id && publicada(t) && !empezado(t), 'Ese turno no se puede cambiar', 409);
@@ -624,6 +674,8 @@ const yo = {
     if (b.accion === 'aceptar') {
       const mal = comprobarCambio(c); exigir(!mal, `Ya no se puede. ${mal}`, 409);
       c.estado = 'responsable'; avisar(c.deId, 'Cambio aceptado', `${e.nombre} acepta. Falta que lo apruebe tu responsable.`);
+      const t = estado.turnos.find((x) => x.id === c.turnoId), p = estado.turnos.find((x) => x.id === c.porTurnoId);
+      avisarResponsable('Cambio de turno, falta tu aprobación', p ? `${nombre(c.deId)} cambia ${describe(t)} por ${describe(p)}, de ${e.nombre}.` : `${nombre(c.deId)} cede a ${e.nombre} el turno del ${describe(t)}.`);
     } else { c.estado = 'rechazado'; avisar(c.deId, 'Cambio rechazado', `${e.nombre} no puede hacer el cambio.`); }
   },
   'POST ausencias': (e, b) => {
@@ -631,14 +683,15 @@ const yo = {
     if (b.tipo !== 'baja') exigir(fecha(b.desde) >= hoy(), 'La fecha ya ha pasado');
     // Una baja se comunica, no se pide: libera los turnos al momento. Vacaciones y permisos esperan aprobación.
     const a = nuevaAusencia(e.id, { ...b, nota: b.tipo === 'baja' ? '' : b.nota }, b.tipo === 'baja' ? 'aprobada' : 'pendiente', b.tipo === 'baja');
-    if (b.tipo === 'baja') { a.nueva = true; aplicarAusencia(a); } // el responsable la ve marcada hasta que pulse «Visto»
+    const dm = (f) => f.split('-').reverse().slice(0, 2).join('/'), dias = a.desde === a.hasta ? `el ${dm(a.desde)}` : `del ${dm(a.desde)} al ${dm(a.hasta)}`;
+    if (b.tipo === 'baja') { // el responsable la ve marcada hasta que pulse «Visto». Fuera de la app no se dice el motivo
+      a.nueva = true; const n = aplicarAusencia(a);
+      avisarResponsable('Ausencia comunicada', `${e.nombre} no puede trabajar ${dias}.${n ? ` Turnos sin asignar: ${n}.` : ''}`);
+    } else avisarResponsable('Solicitud de días, falta tu respuesta', `${e.nombre} pide días libres: ${dias}.`);
   },
   'POST ausencias/:id': (e, b, id) => { const a = buscar(estado.ausencias.filter((x) => x.empleadoId === e.id), id, 'la solicitud'); exigir(a.estado === 'pendiente', 'Ya está resuelta: habla con tu responsable', 409); a.estado = 'anulada'; },
   'POST push': (e, b) => { exigir(!b.suscripcion || suscripcionValida(b.suscripcion), 'Este navegador no admite avisos'); e.push = b.suscripcion || null; if (e.push) avisar(e.id, 'Avisos activados', 'Aquí recibirás tu cuadrante, los cambios y los turnos disponibles.'); },
-  'POST canales': (e, b) => {
-    exigir(!b.email || e.email, 'Tu responsable debe añadir antes tu email'); exigir(!b.whatsapp || e.telefono, 'Tu responsable debe añadir antes tu teléfono');
-    e.canales = { email: !!b.email, whatsapp: !!b.whatsapp, desde: ahora() };
-  },
+  'POST canales': (e, b) => { if (elegirCanales(e, b)) avisar(e.id, 'Avisos activados', 'Aquí recibirás tu cuadrante, los cambios y los turnos disponibles.'); },
   'POST leido': (e) => { for (const a of estado.avisos) if (a.empleadoId === e.id) a.leido = true; },
 };
 
@@ -711,6 +764,7 @@ async function api(req, res, u, op) {
     const [fn, id] = resolverRuta(yo, req.method, ruta.slice(3)); exigir(fn, 'No existe', 404);
     op.tocado = true; r = fn(e, cuerpo, id, u.searchParams);
   } else throw new Fallo(404, 'No existe');
+  if (r && r.then) { op.tocado = false; r = await r; } // las acciones que esperan no cambian el estado
   if (req.method === 'POST') { confirmar(); enviarAvisos(); }
   responder(res, 200, r || { ok: true });
 }

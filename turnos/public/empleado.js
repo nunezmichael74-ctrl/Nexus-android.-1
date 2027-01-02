@@ -53,8 +53,8 @@ const PINTA = {
       ${S.ausencias.length ? `<ul class="lista">${S.ausencias.map((a) => `<li class="fila"><div class="crece"><b>${TIP[a.tipo]}</b><br>${corta(a.desde)} al ${corta(a.hasta)}</div><div><span class="marca ${EST[a.estado][0]}">${EST[a.estado][1]}</span>${a.estado === 'pendiente' ? `<br><button class="enlace fino" data-a="anular" data-id="${a.id}">Retirar</button>` : ''}</div></li>`).join('')}</ul>` : ''}</section>
       <section><h2>Cómo quieres recibir los avisos</h2><p class="gris fino">Tú decides. El email y el WhatsApp personales solo se usan si los activas, y puedes quitarlos cuando quieras.</p>
       <label class="casilla"><input type="checkbox" data-c="push" ${S.yo.pushActivo ? 'checked' : ''}> Avisos en este móvil</label>
-      <label class="casilla"><input type="checkbox" data-c="email" ${S.yo.canales.email ? 'checked' : ''} ${k.email && S.yo.email ? '' : 'disabled'}> Email ${S.yo.email ? esc(S.yo.email) : '(tu responsable no lo ha añadido)'}${k.email ? '' : ', no disponible'}</label>
-      <label class="casilla"><input type="checkbox" data-c="whatsapp" ${S.yo.canales.whatsapp ? 'checked' : ''} ${k.whatsapp && S.yo.telefono ? '' : 'disabled'}> WhatsApp ${S.yo.telefono ? esc(S.yo.telefono) : '(tu responsable no lo ha añadido)'}${k.whatsapp ? '' : ', no disponible'}</label></section>
+      <dl class="canales">${[['email', 'Correo', S.yo.email], ['whatsapp', 'WhatsApp', S.yo.telefono]].map(([c, n, v]) => `<div><dt>${n}</dt><dd>${S.yo.canales[c] ? `Activado<br><span class="gris fino">${esc(v)}</span>` : `<span class="gris">${k[c] ? 'Desactivado' : 'Aún no disponible'}</span>`}</dd></div>`).join('')}</dl>
+      <button data-a="canales">Configurar correo y WhatsApp</button></section>
       <button class="enlace" data-a="salir">Cerrar sesión en este móvil</button>`;
   },
 };
@@ -82,6 +82,7 @@ const A = {
   proponer: (d) => hacer('cambios', { turnoId: d.t, conId: d.e, porTurnoId: d.p || null }, 'Propuesta enviada a tu compañero'),
   pedir: () => abrir(`<form id="fPedir" class="pila"><h2>Pedir días</h2><label>Tipo<select name="tipo"><option value="vacaciones">Vacaciones</option><option value="permiso">Permiso</option></select></label><div class="campos"><label>Desde<input type="date" name="desde" min="${S.hoy}" required></label><label>Hasta<input type="date" name="hasta" min="${S.hoy}" required></label></div><label>Nota (opcional)<input name="nota" maxlength="200"></label><div class="fila"><button class="pri">Enviar solicitud</button>${cerrar}</div></form>`),
   baja: () => abrir(`<form id="fPedir" class="pila"><input type="hidden" name="tipo" value="baja"><h2>No puedo ir a trabajar</h2><p>Tus turnos de esos días quedan libres ahora mismo y tu responsable lo verá en su panel. No indiques el motivo médico.</p><div class="campos"><label>Desde<input type="date" name="desde" value="${S.hoy}" required></label><label>Hasta (si lo sabes)<input type="date" name="hasta" value="${S.hoy}" required></label></div><div class="fila"><button class="pri">Avisar de mi ausencia</button>${cerrar}</div></form>`),
+  canales: () => abrir(`<form id="fCanales" class="pila"><h2>Correo y WhatsApp</h2><p>Recibirás tu cuadrante, los cambios y los turnos disponibles. Es voluntario y puedes quitarlo cuando quieras.</p>${camposCanales(S.yo, S.canalesServidor)}<div class="fila"><button class="pri">Guardar</button>${cerrar}</div></form>`),
   anular: (d) => hacer(`ausencias/${d.id}`, {}, 'Solicitud retirada'),
   cerrar: () => dlg.close(),
   salir() { localStorage.removeItem('codigo'); location.reload(); },
@@ -90,10 +91,11 @@ document.addEventListener('click', async (ev) => { const b = ev.target.closest('
 document.addEventListener('change', async (ev) => {
   const x = ev.target; if (x.name === 'desde' && x.value > x.form.elements.hasta.value) x.form.elements.hasta.value = x.value;
   if (x.dataset.dia !== undefined) { dia = x.value; pintar(); }
-  if (x.dataset.c) { try { if (x.dataset.c === 'push') await activarPush(x.checked); else await hacer('canales', { ...S.yo.canales, [x.dataset.c]: x.checked }, 'Preferencia guardada'); } catch (e) { decir(e.message, true); } pintar(); }
+  if (x.dataset.c) { try { await activarPush(x.checked); } catch (e) { decir(e.message, true); } pintar(); }
 });
 document.addEventListener('submit', async (ev) => {
   ev.preventDefault();
+  if (ev.target.id === 'fCanales') return hacer('canales', Object.fromEntries(new FormData(ev.target)), 'Preferencias guardadas');
   if (ev.target.id === 'fPedir') { const d = Object.fromEntries(new FormData(ev.target)); return hacer('ausencias', d, d.tipo === 'baja' ? 'Ausencia comunicada. Cuídate' : 'Solicitud enviada'); }
   codigo = $('#codigo').value.trim().toUpperCase();
   try { await cargar(); localStorage.setItem('codigo', codigo); } catch (e) { decir(e.message, true); }
