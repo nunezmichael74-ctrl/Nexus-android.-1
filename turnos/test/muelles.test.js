@@ -164,3 +164,20 @@ test('al arrancar con equipo y sin rotación, se activa y rehace los borradores;
   const a = arranca({ sinRotacion: false, turnos: [t('auto')] }); assert.ok(a.rotacion); assert.ok(a.turnos.length > 80); assert.ok(!a.turnos.some((x) => x.id === 'x'));
   const m = arranca({ sinRotacion: false, turnos: [t('manual')] }); assert.ok(m.rotacion); assert.equal(m.turnos.length, 1);
 });
+test('horario de la semana: entradas dentro de la franja, sin tocar lo ajustado a mano, y vuelve a borrador si estaba publicada', async () => {
+  const sem = '2030-08-05', f = (n) => M.sumaDias(sem, n); await pide('generar', { semana: sem });
+  const ver = async () => { const d = (await pide(`estado?semana=${sem}`)).d; return { ...d, turnos: d.turnos.filter((t) => t.fecha >= sem && t.fecha <= f(6)) }; };
+  let s = await ver(); const m = s.turnos.find((t) => t.puestoId === 'm9' && t.tipoId === 'M7' && t.fecha === f(0) && t.empleadoId);
+  assert.equal((await pide('turnos', { ...m, inicio: '07:30', fin: '15:30' })).s, 200);
+  for (const [k, h] of [['m9|M7', '05:30'], ['m9|M7', '10:30'], ['m9|T13', '10:30'], ['m9|T13', '14:30']]) assert.equal((await pide('horario', { semana: sem, horas: { [k]: h } })).s, 400, `${k} ${h}`);
+  assert.equal((await pide('publicar', { semana: sem, conHuecos: true })).s, 200);
+  const r = (await pide('horario', { semana: sem, cantidad: 190, horas: { 'm9|M7': '10:00', 'm9|T13': '14:00', 'm1-2|M7': '06:00' } })).d;
+  assert.ok(r.retirada); s = await ver(); assert.equal(s.publicada, null); assert.equal(s.volumen, 190);
+  const de = (p, k) => [...new Set(s.turnos.filter((t) => t.puestoId === p && t.tipoId === k).map((t) => `${t.inicio}-${t.fin}`))].sort();
+  assert.deepEqual(de('m9', 'M7'), ['07:30-15:30', '10:00-18:00']); assert.deepEqual(de('m9', 'T13'), ['14:00-22:00']); assert.deepEqual(de('m1-2', 'M7'), ['06:00-14:00']);
+  assert.ok(!s.conflictos.some((c) => c.nivel === 'bloqueo'));
+  await pide('vaciar', { semana: sem }); await pide('generar', { semana: sem }); s = await ver(); // el horario se conserva al regenerar
+  assert.deepEqual(de('m9', 'M7'), ['10:00-18:00']);
+  await pide('horario', { semana: sem, horas: { 'm9|M7': '07:00', 'm9|T13': '13:00', 'm1-2|M7': '07:00' } }); s = await ver();
+  assert.deepEqual(s.horario, {}); assert.deepEqual(de('m9', 'M7'), ['07:00-15:00']);
+});

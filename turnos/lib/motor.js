@@ -81,7 +81,7 @@ function contexto(estado) {
     empleados: estado.empleados.filter((e) => e.activo !== false),
     puestos: new Map(estado.puestos.map((p) => [p.id, p])),
     tipos: estado.tipos, cobertura: estado.cobertura, turnos: estado.turnos,
-    ausencias, porEmpleado, festivos: new Set(estado.festivos || []), rotacion: estado.rotacion || null, plazas: new Map(),
+    ausencias, porEmpleado, festivos: new Set(estado.festivos || []), rotacion: estado.rotacion || null, plazas: new Map(), horarios: estado.horarios || {},
   };
 }
 const ausente = (ctx, empId, dia) => (ctx.ausencias.get(empId) || []).some((a) => a.de <= dia && dia <= a.a);
@@ -294,18 +294,29 @@ function resumenDescartes(ds) {
 // ------------------------------------------------------------------ generación
 function azar(semilla) { let a = semilla >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
+// Horas de entrada admitidas en cada turno. Con jornadas de 8 h salen de 14:00 a 18:00 y de 19:00 a 22:00
+const ENTRADAS = { manana: ['06:00', '10:00'], tarde: ['11:00', '14:00'] };
+const entradasDe = (tipo) => ENTRADAS[R.deManana(tipo) ? 'manana' : 'tarde'];
+/** Entrada y salida de un turno si esa semana entra a otra hora: conserva su duración. */
+function horarioDe(tipo, entrada) {
+  if (!entrada) return [tipo.inicio, tipo.fin];
+  const m = (aMin(tipo.fin) + aMin(entrada) - aMin(tipo.inicio) + 2 * DIA) % DIA;
+  return [entrada, `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`];
+}
+
 /** Turnos que faltan para llegar a la cobertura mínima de la semana. */
 function faltantes(ctx, lunes, existentes, desde) {
-  const l = numDia(lunes), out = [];
+  const l = numDia(lunes), out = [], propio = ctx.horarios[lunes] || {};
   for (const c of ctx.cobertura) {
     const tipo = ctx.tipos.find((t) => t.id === c.tipoId);
     if (!tipo || !ctx.puestos.has(c.puestoId)) continue;
+    const [inicio, fin] = horarioDe(tipo, propio[`${c.puestoId}|${c.tipoId}`]);
     for (let d = 0; d < 7; d++) {
       const fecha = fechaDe(l + d);
       if ((desde && fecha < desde) || ctx.festivos.has(fecha)) continue;
       const hay = existentes.filter((t) => t.fecha === fecha && t.puestoId === c.puestoId && t.tipoId === c.tipoId).length;
       for (let k = hay; k < (c.minimo[d] || 0); k++)
-        out.push({ fecha, tipoId: c.tipoId, puestoId: c.puestoId, inicio: tipo.inicio, fin: tipo.fin, pausa: tipo.pausa, empleadoId: null });
+        out.push({ fecha, tipoId: c.tipoId, puestoId: c.puestoId, inicio, fin, pausa: tipo.pausa, empleadoId: null });
     }
   }
   return out;
@@ -502,5 +513,5 @@ function resumen(ctx, lunes) {
   return { min, extra, coste: Math.round(coste), cubiertos, faltan, personas };
 }
 
-module.exports = { REGLAS, DIAS, numDia, fechaDe, diaSemana, lunesDe, sumaDias, aMin, horas, etiqueta, info, contexto, ausente, objetivo,
+module.exports = { entradasDe, horarioDe, REGLAS, DIAS, numDia, fechaDe, diaSemana, lunesDe, sumaDias, aMin, horas, etiqueta, info, contexto, ausente, objetivo,
   impedimentosFijos, revisar, alAsignar, bloqueos, candidatos, resumenDescartes, generar, faltantes, conflictos, resumen, umbral, plazaDe };

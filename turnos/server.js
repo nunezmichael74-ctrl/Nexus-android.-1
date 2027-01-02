@@ -30,7 +30,7 @@ const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const nuevoCodigo = () => Array.from({ length: 10 }, () => ALFABETO[crypto.randomInt(ALFABETO.length)]).join('');
 
 // ---------------------------------------------------------------- estado
-const VACIO = { empresa: 'Mi empresa', reglas: {}, habilidades: [], tipos: [], puestos: [], cobertura: [], empleados: [], turnos: [], semanas: {}, ausencias: [], ofertas: [], cambios: [], avisos: [], muelles: 14, muellesCerrados: [], festivos: [], volumenes: {}, rotacion: null };
+const VACIO = { empresa: 'Mi empresa', reglas: {}, habilidades: [], tipos: [], puestos: [], cobertura: [], empleados: [], turnos: [], semanas: {}, ausencias: [], ofertas: [], cambios: [], avisos: [], muelles: 14, muellesCerrados: [], festivos: [], volumenes: {}, horarios: {}, rotacion: null };
 let estado;
 if (fs.existsSync(FICHERO)) estado = { ...structuredClone(VACIO), ...JSON.parse(fs.readFileSync(FICHERO, 'utf8')) }; // si está dañado, mejor no arrancar que perder datos
 else estado = { ...structuredClone(VACIO), ...(process.env.DEMO ? require('./lib/demo')(nuevoCodigo) : {
@@ -65,6 +65,7 @@ function limpiar() {
   estado.ausencias = estado.ausencias.filter((a) => a.hasta >= viejo);
   estado.ofertas = estado.ofertas.filter((o) => o.creada > corte);
   estado.cambios = estado.cambios.filter((c) => c.creado > corte);
+  for (const s of Object.keys(estado.horarios)) if (s < viejo) delete estado.horarios[s];
   estado.avisos = estado.avisos.filter((a) => a.ts > corte);
 }
 /** Cierra ofertas y cambios cuyo turno ya pasó. */
@@ -280,7 +281,7 @@ function rehacerBorradores() {
 function vistaRotacion(sem) {
   if (!estado.rotacion) return null;
   const semanas = [0, 1, 2, 3].map((i) => M.sumaDias(sem, i * 7)), ps = semanas.map((s) => R.plazas(estado.rotacion, M.numDia(s)));
-  return { semanas, anillo: R.anilloDe(estado.rotacion, M.numDia(sem)), filas: [...ps[0].keys()].map((id) => ({ empleadoId: id, fijo: !(id in estado.rotacion.quien), plazas: ps.map((p) => p.get(id)) })) };
+  return { semanas, horas: semanas.map((s) => estado.horarios[s] || {}), anillo: R.anilloDe(estado.rotacion, M.numDia(sem)), filas: [...ps[0].keys()].map((id) => ({ empleadoId: id, fijo: !(id in estado.rotacion.quien), plazas: ps.map((p) => p.get(id)) })) };
 }
 
 function guardarAjustes(b) {
@@ -325,8 +326,8 @@ function vistaPanel(sem) {
   const anio = sem.slice(0, 4);
   return {
     version, hoy: hoy(), ahora: ahora(), semana: sem, publicada: estado.semanas[sem] || null, empresa: estado.empresa, reglas: reglas(),
-    muelles: estado.muelles, muellesCerrados: estado.muellesCerrados, festivos: estado.festivos, volumen: estado.volumenes[sem] || null, rotacion: vistaRotacion(sem), fueraDeRotacion: fueraDeRotacion(c, sem),
-    habilidades: estado.habilidades, tipos: estado.tipos, puestos: estado.puestos, cobertura: estado.cobertura,
+    muelles: estado.muelles, muellesCerrados: estado.muellesCerrados, festivos: estado.festivos, volumen: estado.volumenes[sem] || null, horario: estado.horarios[sem] || {}, rotacion: vistaRotacion(sem), fueraDeRotacion: fueraDeRotacion(c, sem),
+    habilidades: estado.habilidades, tipos: estado.tipos.map((t) => ({ ...t, entradas: M.entradasDe(t) })), puestos: estado.puestos, cobertura: estado.cobertura,
     empleados: estado.empleados.map((e) => ({ ...sinSecretos(e), vacaciones: diasVacaciones(e.id, anio) })),
     turnos: estado.turnos.filter((t) => dentro(t, l - 1, l + 7)),
     ausencias: estado.ausencias.filter((a) => a.hasta >= M.sumaDias(hoy() < sem ? hoy() : sem, -30)),
@@ -529,6 +530,28 @@ const panel = {
     }
     exigir(estado.rotacion && R.mover(estado.rotacion, b.empleadoId, b.plaza, M.numDia(sem)), 'No existe esa plaza en la rotación', 404);
     rehacerBorradores();
+  },
+  // Hora de entrada de cada puesto en una semana concreta. Los turnos que alguien ajustó a otra hora no se tocan.
+  'POST horario': (_, b) => {
+    const sem = lunes(b.semana), horas = b.horas || {}, antes = estado.horarios[sem] || {}, nuevo = {};
+    exigir(M.sumaDias(sem, 6) > hoy(), 'Esa semana ya ha pasado', 409);
+    if (b.cantidad !== undefined) panel['POST volumen'](_, b);
+    let cambiados = 0;
+    for (const c of estado.cobertura) {
+      const k = `${c.puestoId}|${c.tipoId}`, t = estado.tipos.find((x) => x.id === c.tipoId), [de, a] = M.entradasDe(t);
+      const e = horas[k] ? hora(horas[k]) : antes[k] || t.inicio;
+      exigir(e === t.inicio || (e >= de && e <= a), `${puesto(c.puestoId)}: la entrada debe estar entre las ${de} y las ${a}`);
+      if (e !== t.inicio) nuevo[k] = e;
+      const [i0, f0] = M.horarioDe(t, antes[k]), [i1, f1] = M.horarioDe(t, nuevo[k]);
+      if (i0 === i1) continue;
+      for (const x of estado.turnos) if (x.puestoId === c.puestoId && x.tipoId === c.tipoId && x.fecha > hoy() && M.lunesDe(x.fecha) === sem && !estado.festivos.includes(x.fecha) && x.inicio === i0 && x.fin === f0) {
+        cerrarOferta(x.id); anularCambios(x.id); Object.assign(x, { inicio: i1, fin: f1 }); cambiados++;
+      }
+    }
+    if (Object.keys(nuevo).length) estado.horarios[sem] = nuevo; else delete estado.horarios[sem];
+    const retirada = !!(cambiados && estado.semanas[sem]);
+    if (retirada) delete estado.semanas[sem]; // se revisa y se vuelve a publicar: así cada persona recibe sus horas nuevas
+    return { cambiados, retirada };
   },
   'POST volumen': (_, b) => { const sem = lunes(b.semana); if (b.cantidad === '' || b.cantidad == null) delete estado.volumenes[sem]; else estado.volumenes[sem] = Math.round(numero(b.cantidad, 0, 100000, 'Camiones previstos')); },
   // Carga inicial: ajustes, equipo y turnos de una vez. Las semanas quedan en borrador para revisarlas.
